@@ -22,6 +22,7 @@ static void notice(NSString *title, NSString *detail) {
 @property NSTask *server;
 @property NSURL *home;
 @property NSURL *origin;
+@property (copy) NSString *session;
 @property NSMutableString *lines;
 @property NSMapTable<WKDownload *, NSArray<NSURL *> *> *exports;
 @property NSInteger running;
@@ -60,7 +61,10 @@ static void notice(NSString *title, NSString *detail) {
     if (_home) [NSWorkspace.sharedWorkspace openURL:_home];
 }
 - (void)homePage:(id)sender {
-    if (_origin) [_web loadRequest:[NSURLRequest requestWithURL:_origin]];
+    if (!_origin || !_session) return;
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:_origin];
+    [request setValue:_session forHTTPHeaderField:@"X-Gauge-Session"];
+    [_web loadRequest:request];
 }
 - (void)refresh:(id)sender { [_web reload]; }
 
@@ -71,7 +75,7 @@ static void notice(NSString *title, NSString *detail) {
     [NSApp terminate:self];
 }
 
-// Only the explicit local installation step imports a workspace. A shared .app starts empty.
+// Upgrades keep the existing Application Support directory and Keychain bindings.
 - (BOOL)prepareHome:(NSError **)error {
     NSFileManager *fs = NSFileManager.defaultManager;
     NSString *isolated = NSProcessInfo.processInfo.environment[@"GAUGE_TEST_HOME"];
@@ -89,23 +93,7 @@ static void notice(NSString *title, NSString *detail) {
         return NO;
     }
     _home = [base URLByAppendingPathComponent:@"data" isDirectory:YES];
-    if ([fs fileExistsAtPath:_home.path]) return YES;
-    if ([NSProcessInfo.processInfo.arguments containsObject:@"--import-workspace"]) {
-        NSURL *root = NSBundle.mainBundle.bundleURL.URLByDeletingLastPathComponent;
-        NSURL *src = [root URLByAppendingPathComponent:@"Agent-Studio/data" isDirectory:YES];
-        NSData *json = [NSData dataWithContentsOfURL:[src URLByAppendingPathComponent:@"projects.json"]
-                                            options:0 error:error];
-        if (!json) return NO;
-        id index = [NSJSONSerialization JSONObjectWithData:json options:0 error:error];
-        if (![index isKindOfClass:NSArray.class]) return NO;
-        NSURL *stage = [base URLByAppendingPathComponent:NSUUID.UUID.UUIDString isDirectory:YES];
-        if (![fs copyItemAtURL:src toURL:stage error:error] || ![fs moveItemAtURL:stage toURL:_home error:error]) {
-            [fs removeItemAtURL:stage error:NULL];
-            return NO;
-        }
-        return YES;
-    }
-    return [fs createDirectoryAtURL:_home withIntermediateDirectories:NO
+    return [fs createDirectoryAtURL:_home withIntermediateDirectories:YES
                          attributes:@{NSFilePosixPermissions:@0700} error:error];
 }
 
@@ -184,11 +172,15 @@ static void notice(NSString *title, NSString *detail) {
         NSUInteger end = [_lines rangeOfString:@"\n"].location;
         NSString *line = [_lines substringToIndex:end];
         [_lines deleteCharactersInRange:NSMakeRange(0,end+1)];
-        NSInteger value = [line componentsSeparatedByString:@" "].lastObject.integerValue;
-        if ([line hasPrefix:@"GAUGE_READY "] && !_origin && value > 0 && value <= 65535) {
+        NSArray<NSString *> *parts = [line componentsSeparatedByString:@" "];
+        if (parts.count < 2) continue;
+        NSInteger value = parts[1].integerValue;
+        if ([parts[0] isEqualToString:@"GAUGE_READY"] && parts.count == 3 && !_origin &&
+            value > 0 && value <= 65535 && [[NSUUID alloc] initWithUUIDString:parts[2]]) {
+            self.session = parts[2];
             _origin = [NSURL URLWithString:[NSString stringWithFormat:@"http://127.0.0.1:%ld/", (long)value]];
             [self homePage:nil];
-        } else if ([line hasPrefix:@"GAUGE_RUNNING "]) {
+        } else if ([parts[0] isEqualToString:@"GAUGE_RUNNING"]) {
             _running = value;
         }
     }

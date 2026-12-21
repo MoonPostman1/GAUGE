@@ -1,11 +1,22 @@
 import { createServer } from 'node:http'
-import { resolve, join } from 'node:path'
-import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs'
-import { execFile } from 'node:child_process'
-import { requireThat, uid, clean, root } from './catalog.mjs'
+import { isAbsolute, join } from 'node:path'
+import { existsSync, fstatSync, readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { requireThat, uid, clean } from './catalog.mjs'
 import { markdown } from './export.mjs'
 import { openProject } from './project.mjs'
-const base = resolve(process.env.STUDIO_HOME || join(root, 'data'))
+// Only the parent app (or its isolated test host) owns the workspace and process lifetime.
+const base = process.env.STUDIO_HOME
+const pipe = (fd) => {
+  const info = fstatSync(fd)
+  return info.isFIFO() || info.isSocket()
+}
+if (process.argv[2] !== '--desktop' || !base || !isAbsolute(base) || !pipe(0) || !pipe(1)) {
+  console.error('请从「应用程序」打开 GAUGE.app。')
+  process.exit(1)
+}
+const session = randomUUID()
+const cookie = 'gauge_session=' + session
 mkdirSync(base, { recursive: true, mode: 0o700 })
 const index = join(base, 'projects.json')
 const projects = existsSync(index) ? JSON.parse(readFileSync(index, 'utf8')) : []
@@ -13,7 +24,7 @@ const active = new Map()
 let running = 0
 function onActivity(delta) {
   running += delta
-  if (desktop && !process.stdin.readableEnded) console.log('GAUGE_RUNNING ' + running)
+  if (!process.stdin.readableEnded) console.log('GAUGE_RUNNING ' + running)
 }
 const listProjects = () => projects.map(({ id, name, environment }) => ({ id, name, environment }))
 function update(id, body) {
@@ -49,8 +60,6 @@ function project(url) {
     )
   return active.get(id)
 }
-const desktop = process.argv.includes('--desktop')
-let port = desktop ? 0 : Number(process.env.STUDIO_PORT || 15504)
 let address
 const server = createServer(async (req, res) => {
   const end = (body, mime = 'application/json') => {
@@ -65,9 +74,16 @@ const server = createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('Referrer-Policy', 'no-referrer')
   try {
-    requireThat(['127.0.0.1:' + port, 'localhost:' + port].includes(req.headers.host), '仅限本机使用')
+    requireThat('http://' + req.headers.host === address, '仅限本机使用')
     const url = new URL(req.url, address),
       route = url.pathname
+    // Bootstrap the nonpersistent WebKit session without putting secrets in the URL.
+    if (req.method === 'GET' && route === '/' && req.headers['x-gauge-session'] === session) {
+      res.setHeader('Set-Cookie', cookie + '; HttpOnly; SameSite=Strict; Path=/')
+    } else if (!req.headers.cookie?.split(/;\s*/).includes(cookie)) {
+      res.statusCode = 403
+      return end({ error: '请从 GAUGE.app 打开评测台' })
+    }
     const id = url.searchParams.get('id'),
       b = url.searchParams.get('baseline')
     if (req.method === 'GET') {
@@ -127,21 +143,10 @@ const server = createServer(async (req, res) => {
     end({ error: clean(e.message, 260).replace(/sk-\w+/g, '[隐藏]') })
   }
 })
-server.on('error', (err) => {
-  if (err.code !== 'EADDRINUSE') throw err
-  console.error('端口 ' + port + ' 已被使用，请检查是否已启动Agent 评测台。')
-  process.exitCode = 1
-})
-server.listen(port, '127.0.0.1', () => {
-  port = server.address().port
+server.listen(0, '127.0.0.1', () => {
+  const port = server.address().port
   address = 'http://127.0.0.1:' + port
-  if (desktop) {
-    // The desktop app owns stdin. Never connect it to an unrelated service on a fixed port.
-    process.stdin.on('end', () => server.close())
-    process.stdin.resume()
-    console.log('GAUGE_READY ' + port)
-    return
-  }
-  console.log('Agent 评测台 ' + address + ' · ' + listProjects().length + ' 个项目')
-  if (process.argv.includes('--open')) execFile('open', [address])
+  process.stdin.on('end', () => server.close())
+  process.stdin.resume()
+  console.log('GAUGE_READY ' + port + ' ' + session)
 })

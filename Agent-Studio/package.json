@@ -3,10 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node studio/server.mjs",
     "check": "node studio/check.mjs",
-    "test": "npm run check && node --test studio/*.test.mjs && node studio/features-browser.mjs && node studio/projects-browser.mjs",
-    "package:agents": "npm run check && node studio/package.mjs"
+    "test": "npm run check && node --test studio/*.test.mjs && node studio/features-browser.mjs && node studio/projects-browser.mjs"
   },
   "dependencies": {
     "@napi-rs/keyring": "2.1.3",

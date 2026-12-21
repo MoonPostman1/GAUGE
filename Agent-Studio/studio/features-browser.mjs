@@ -1,7 +1,7 @@
 // End-to-end, isolated from real Agent endpoints, credentials and evaluation data.
 import { chromium } from 'playwright-core'
 import { once } from 'node:events'
-import { spawn } from 'node:child_process'
+import { startDesktop } from './desktop-fixture.mjs'
 import { createServer } from 'node:http'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
@@ -62,27 +62,15 @@ async function listen(s) {
   return 'http://127.0.0.1:' + s.address().port
 }
 const url = await listen(stub)
-const free = createServer()
-const local = await listen(free)
-await new Promise((r) => free.close(r))
-const runtime = process.env.STUDIO_TEST_APP || root
-const server = spawn(process.execPath, [join(runtime, 'studio/server.mjs')], {
-  cwd: runtime,
-  stdio: ['ignore', 'pipe', 'inherit'],
-  env: {
-    ...process.env,
-    STUDIO_PORT: new URL(local).port,
-    STUDIO_HOME: home
-  }
-})
+const server = await startDesktop(home)
+const { base: local, request } = server
 let pid
 const get = async (route) =>
-  (await fetch(local + '/api/' + route + (route.includes('?') ? '&' : '?') + 'project=' + pid)).json()
+  (await request('/api/' + route + (route.includes('?') ? '&' : '?') + 'project=' + pid)).json()
 const read = (p) => readFileSync(p, 'utf8')
 let browser, p
 try {
-  await once(server.stdout, 'data')
-  const result = await fetch(local + '/api/projects', {
+  const result = await request('/api/projects', {
     method: 'POST',
     headers: { 'X-Eval': 'studio' },
     body: JSON.stringify({ name: '客服试验' })
@@ -92,6 +80,7 @@ try {
   assert.equal((await get('state')).cases.length, 0)
   browser = await chromium.launch({ channel: 'chrome', headless: true })
   p = await browser.newPage({ viewport: { width: 1350, height: 900 } })
+  await server.authorize(p)
   p.setDefaultTimeout(8500)
   p.on('pageerror', (e) => errors.push(e.message))
   const act = (action, v) =>
@@ -460,8 +449,7 @@ try {
 } finally {
   next()
   await browser?.close()
-  server.kill()
-  if (server.exitCode === null) await once(server, 'close')
+  await server.close()
   stub.closeAllConnections()
   stub.close()
   rmSync(home, { recursive: true, force: true })

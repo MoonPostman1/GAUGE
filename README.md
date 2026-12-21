@@ -5,19 +5,21 @@
 <h1 align="center">GAUGE评测台</h1>
 
 <p align="center">
-  一款在本机运行的通用 Agent 评测工具。<br>
+  一款面向产品、开发和测试团队的 Mac 桌面应用。<br>
   从产品需求出发，找出没测到的流程，核对 Agent 实际做了什么，再决定这个版本能否上线。
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/GAUGE-1.1.2-0b6ff4?style=flat-square" alt="GAUGE 1.1.2">
-  <img src="https://img.shields.io/badge/Node.js-22%20%7C%2024%20%7C%2026%2B-339933?style=flat-square&amp;logo=node.js&amp;logoColor=white" alt="Node.js 22、24 和 26 及以上，最低版本见运行环境">
+  <img src="https://img.shields.io/badge/GAUGE-1.2.0-0b6ff4?style=flat-square" alt="GAUGE 1.2.0">
+  <img src="https://img.shields.io/badge/Node.js-26.14.0%20bundled-339933?style=flat-square&amp;logo=node.js&amp;logoColor=white" alt="内置 Node.js 26.14.0">
   <img src="https://img.shields.io/badge/Promptfoo-0.128.0-7154b3?style=flat-square" alt="Promptfoo 0.128.0">
   <img src="https://img.shields.io/badge/macOS-14%2B%20%C2%B7%20Apple%20Silicon-27344a?style=flat-square&amp;logo=apple&amp;logoColor=white" alt="macOS 14 及以上，Apple 芯片">
   <img src="https://img.shields.io/badge/local--first-SQLite-08796a?style=flat-square&amp;logo=sqlite&amp;logoColor=white" alt="本地存储，内含 SQLite 评测记录">
 </p>
 
 <p align="center">
+  <a href="https://github.com/MoonPostman1/GAUGE/releases/latest/download/GAUGE-macOS-Apple-Silicon.zip"><strong>下载 Mac 应用</strong></a>
+  ·
   <a href="#五分钟上手"><strong>五分钟上手</strong></a>
   ·
   <a href="docs/examples/order.md"><strong>点餐示例</strong></a>
@@ -49,40 +51,24 @@ GAUGE 把这三个问题拆成独立的检查项。工具轨迹能显示调用�
 | [执行与取证](Agent-Studio/studio/execute.mjs) | 先试跑少量案例，再逐轮检查答复、工具调用和业务状态 | 运行评测、过程日志 |
 | [复核与放行](Agent-Studio/studio/policy.mjs) | 模型裁判有没有误判，新版本是否达到项目要求 | 评测报告、人工校准、项目门禁 |
 
-## 本机网页版与 Mac 桌面版
-
-| 能力 | 本机网页版 | Mac 桌面版 |
-| --- | --- | --- |
-| 启动 | `npm start`，或在 Mac 上双击启动脚本 | 解压构建产物后双击 `GAUGE.app` |
-| 运行环境 | 本机 Node.js、npm 和浏览器 | 内置 Node.js 和评测引擎，使用系统 WebKit |
-| 流程图、批次、判分和报告 | 支持 | 支持 |
-| 保存密钥 | macOS 可用系统钥匙串，其他环境仅在本次运行中保留 | macOS 系统钥匙串 |
-| 项目数据 | `Agent-Studio/data/` | `~/Library/Application Support/GAUGE/data/` |
-
-两个入口各自保存项目和连接。团队成员可以用「导出所选」和「导入题集」复用题目，再配置自己的接口与密钥。
-
-## 运行环境
-
-- **从源码启动**需要 Node.js `^22.22.2 || ^24.15.0 || >=26` 和 npm。首次安装依赖需要联网。
-- **浏览器回归测试**使用本机 Google Chrome。日常运行无需执行测试。
-- **构建桌面版**需要 Apple 芯片 Mac、macOS 14 或以上、Xcode 命令行工具和 Chrome。仓库带有 Node.js `26.14.0` 对应的许可证，使用该版本可直接构建。
-
 ## 五分钟上手
 
-有仓库访问权限后，克隆源码并启动本机服务。
+### 下载和安装
 
-```sh
-git clone https://github.com/MoonPostman1/GAUGE.git
-cd GAUGE
-npm --prefix Agent-Studio ci --ignore-scripts --no-audit --no-fund
-npm start
-```
+GAUGE 适用于 **Apple 芯片的 Mac，macOS 14 或更高版本**。安装包内置运行环境和评测引擎，日常使用无需终端、外部浏览器或另装 Node.js。
 
-打开 [本机评测台](http://127.0.0.1:15504/)，保留终端窗口。端口冲突时可以改用 `STUDIO_PORT=15510 npm start`，结束时按 `Control + C`。
+1. 登录有仓库访问权限的 GitHub 账号，下载 [GAUGE-macOS-Apple-Silicon.zip](https://github.com/MoonPostman1/GAUGE/releases/latest/download/GAUGE-macOS-Apple-Silicon.zip)。也可以在 [Releases](https://github.com/MoonPostman1/GAUGE/releases/latest) 中选择同名附件。页面里的 Source code 供开发者使用。
+2. 解压，将 `GAUGE.app` 拖入「应用程序」。
+3. 在「应用程序」中双击 GAUGE，或者按 `⌘ 空格` 搜索 GAUGE。首次安装会看到空白项目列表。
+
+已有桌面版用户请先等评测完成，再退出应用并替换 `GAUGE.app`。同一台 Mac 上的项目、历史批次和钥匙串绑定会沿用原来的位置。若曾经另存过旧版工作区，请先保留备份，避免覆盖现有项目。
+
+> [!NOTE]
+> 安装包使用本地签名，未经 Apple 公证。首次在其他 Mac 上打开时可能出现系统安全提示。版本和校验值见[发布说明](https://github.com/MoonPostman1/GAUGE/releases/latest)。
 
 ### 先体验一张流程图
 
-1. 新建「点餐助手」项目，进入「PRD 设计」，导入 [order.md](docs/examples/order.md)。
+1. 下载 [order.md](docs/examples/order.md) 的原始文件。新建「点餐助手」项目，进入「PRD 设计」并导入文件。
 2. 保持本地拆解，选择「只看草稿」，点击「拆解并设计」。
 3. 切换到「全图」，查看 8 个节点中的 7 个已关联节点。「重新选菜」缺一条用例，「取消下单」已有工具规则，还需要补充业务证据。
 4. 选中「确认订单」。右侧会列出两条独立的要求，回复要包含「请确认」，确认前禁止调用 `create_order`。可以逐条编辑、启停或补充判分依据。
@@ -155,23 +141,29 @@ npm start
 
 ## 本地数据与隐私
 
-- 本机服务监听 `127.0.0.1`。网页版可用 `STUDIO_HOME` 指定独立数据目录。备份前先退出程序，再复制对应的数据目录。
-- 密钥只填在连接鉴权栏。macOS 勾选「将密钥保存在本机钥匙串」后，点击「保存连接」，看到保存成功提示即可。只测试连接不会保存密钥。换电脑、目录或运行方式后需重新配置。
+- 从菜单「GAUGE → 在访达中显示项目数据」打开 `~/Library/Application Support/GAUGE/data/`。备份前退出应用，再复制整个目录。
+- 应用通过系统 WebKit 展示界面，内置服务使用临时本机端口，只接受当前应用会话。退出应用时服务随之结束。
+- 密钥只填在连接鉴权栏。macOS 勾选「将密钥保存在本机钥匙串」后，点击「保存连接」，看到保存成功提示即可。只测试连接不会保存密钥。换电脑或迁移项目目录后需重新配置。
 - 项目资料、连接配置、对话、回查证据和复核记录可能包含敏感信息。分享题集、截图、日志或报告前请逐项脱敏。不要把密钥放进请求模板、PRD 或示例文件。
-- 项目用于本机独立管理多个产品。多人协作时，每人使用自己的工作区和账号权限。
+- 每位成员使用自己的应用和工作区。通过「用例库 → 导出所选」和「导入题集」复用题目，各自配置接口与密钥。
 
-## 验证与打包
+## 开发与验证
 
-在仓库根目录运行。测试使用临时工作区和本机模拟接口。
+构建需要 Apple 芯片 Mac、macOS 14 或更高版本、Xcode 命令行工具、Node.js `26.14.0`、npm 和 Google Chrome。Chrome 仅用于自动化测试。仓库随附与该 Node.js 版本匹配的许可文件。
+
+```sh
+git clone https://github.com/MoonPostman1/GAUGE.git
+cd GAUGE
+npm --prefix Agent-Studio ci --ignore-scripts --no-audit --no-fund
+npm run package:mac
+npm run test:mac
+```
 
 | 命令 | 用途 |
 | --- | --- |
-| `npm test` | 运行代码检查、单元测试和两组浏览器回归 |
-| `npm run package:agents` | 生成 Web 源码包 `同事接入/Agent-Studio.zip` |
-| `npm run package:mac` | 执行测试并生成 `GAUGE.app` 和 `同事接入/GAUGE-macOS-Apple-Silicon.zip` |
-| `npm run test:mac` | 验证分发包签名、空白工作区和包内评测引擎 |
-
-Mac 版采用本地签名，未经 Apple 公证。首次在其他 Mac 上打开时，系统可能显示安全提示。
+| `npm test` | 独立运行代码检查、单元测试和两组界面回归，使用临时工作区和本机模拟接口 |
+| `npm run package:mac` | 依据运行文件清单构建，执行测试，签名并输出 `同事接入/GAUGE-macOS-Apple-Silicon.zip` |
+| `npm run test:mac` | 解压分发包，检查签名、会话隔离、空白工作区、钥匙串组件和包内评测引擎 |
 
 ## 授权与反馈
 

@@ -159,7 +159,7 @@ function frame() {
   const name = db.settings.name
   document.title = name + ' · ' + pages[page]
   $('#sidebar').innerHTML =
-    `<div class="brand">${mark}<div><b>Agent 评测台</b><small>本机工作区</small></div></div>
+    `<div class="brand">${mark}<div><b>GAUGE</b><small>本机工作区</small></div></div>
  <nav>${Object.entries(pages)
    .map(
      ([id, title], i) =>

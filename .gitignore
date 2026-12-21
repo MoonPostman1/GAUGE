@@ -3,7 +3,6 @@
 !/.gitignore
 !/README.md
 !/package.json
-!/启动评测台.command
 
 !/Agent-Studio/
 /Agent-Studio/*
@@ -11,7 +10,6 @@
 !/Agent-Studio/README.md
 !/Agent-Studio/package.json
 !/Agent-Studio/package-lock.json
-!/Agent-Studio/启动评测台.command
 !/Agent-Studio/studio/
 /Agent-Studio/studio/*
 !/Agent-Studio/studio/*.mjs
@@ -47,6 +45,8 @@
 .DS_Store
 node_modules/
 .tmp/
+/.backups/
+*.command
 .env
 .env.*
 *.env

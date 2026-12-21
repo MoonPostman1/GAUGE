@@ -1,6 +1,6 @@
 // Independent, disposable workspaces and loopback fixtures. No real service credentials.
 import { chromium } from 'playwright-core'
-import { spawn } from 'node:child_process'
+import { startDesktop } from './desktop-fixture.mjs'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -80,28 +80,19 @@ const fixture = createServer(async (req, res) => {
   })
 })
 const endpoint = await listen(fixture)
-const portProbe = createServer()
-const base = await listen(portProbe)
-await new Promise((r) => portProbe.close(r))
+let base
 async function start() {
-  const runtime = process.env.STUDIO_TEST_APP || root
-  server = spawn(process.execPath, [join(runtime, 'studio/server.mjs')], {
-    cwd: runtime,
-    stdio: ['ignore', 'pipe', 'inherit'],
-    env: { ...process.env, STUDIO_HOME: home, STUDIO_PORT: new URL(base).port }
-  })
-  await once(server.stdout, 'data')
+  server = await startDesktop(home)
+  base = server.base
 }
 async function stop() {
-  if (server && server.exitCode === null && server.signalCode === null) {
-    server.kill()
-    await once(server, 'exit')
-  }
+  await server?.close()
+  server = undefined
 }
 const api = async (id, route, body, code = 200) => {
   const u = new URL('/api/' + route, base)
   if (id) u.searchParams.set('project', id)
-  const r = await fetch(
+  const r = await server.request(
     u,
     body ? { method: 'POST', headers: { 'X-Eval': 'studio' }, body: JSON.stringify(body) } : {}
   )
@@ -152,6 +143,7 @@ try {
   assert.deepEqual(await api('', 'projects'), [])
   browser = await chromium.launch({ channel: 'chrome', headless: true })
   page = await browser.newPage({ viewport: { width: 1320, height: 860 } })
+  await server.authorize(page)
   page.setDefaultTimeout(6400)
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(base)

@@ -24,7 +24,7 @@ export const profileData = () => ({
 })
 export function chooser(list) {
   document.body.classList.add('portal')
-  return `<div class="productTop"><div class="row">${mark}<b>Agent 评测台</b></div><small><i class="dot"></i> 本机工作区</small></div>
+  return `<div class="productTop"><div class="row">${mark}<b>GAUGE</b></div><small><i class="dot"></i> 本机工作区</small></div>
  <div class="productIntro"><h1>产品项目</h1><p>每个项目单独管理 Agent、业务流程、用例与报告。同一产品的多个 Agent 可以共用一套用例。</p></div>
  <div class="products"><section class="stack"><h2>我的项目 · ${list.length}</h2>${
    list.length

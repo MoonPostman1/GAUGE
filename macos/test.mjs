@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
-import { execFileSync, spawn } from 'node:child_process'
-import { once } from 'node:events'
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { createInterface } from 'node:readline'
+import { startDesktop } from '../Agent-Studio/studio/desktop-fixture.mjs'
 
 const root = resolve(import.meta.dirname,'..')
 const zip = join(root,'同事接入','GAUGE-macOS-Apple-Silicon.zip')
@@ -25,7 +24,7 @@ try {
   const verify = () => run('/usr/bin/codesign',['--verify','--deep','--strict',bundle])
   verify()
   const files = readdirSync(bundle, {recursive:true,withFileTypes:true})
-  assert.ok(!files.some(f=> f.isSymbolicLink() || /^(?:\.env(?:\..*)?|projects\.json|agents\.json|state\.json|.*\.db(?:-.+)?)$/.test(f.name)))
+  assert.ok(!files.some(f=> f.isSymbolicLink() || f.name.endsWith('.command') || /^(?:\.env(?:\..*)?|projects\.json|agents\.json|state\.json|.*\.db(?:-.+)?)$/.test(f.name)))
   run(node,['--input-type=module','-e',`
     import { zipSync, strToU8 } from 'fflate'
     import { unpack } from './studio/design.mjs'
@@ -35,23 +34,16 @@ try {
     const word = zipSync({'word/document.xml':strToU8('<w:p><w:t>GAUGE 文档</w:t></w:p>')})
     assert.equal(unpack(Buffer.from(word).toString('base64')).trim(),'GAUGE 文档')
   `],app)
-  const child = spawn(node,['studio/server.mjs','--desktop'],{cwd:app,env,stdio:['pipe','pipe','inherit']})
-  const exited = once(child,'exit')
-  const guard = setTimeout(()=>child.kill(),15000)
+  const host = await startDesktop(env.STUDIO_HOME, app, node, env)
   try {
-    const lines = createInterface({input:child.stdout})
-    const [line] = await Promise.race([once(lines,'line'),exited])
-    assert.match(line,/^GAUGE_READY \d+$/)
-    const url = 'http://127.0.0.1:' + line.split(' ')[1]
-    assert.deepEqual(await (await fetch(url+'/api/projects')).json(),[])
-    assert.match(await (await fetch(url)).text(),/<title>GAUGE<\/title>/)
+    assert.equal((await fetch(host.base)).status, 403)
+    assert.equal((await fetch(host.base + '/api/projects')).status, 403)
+    assert.deepEqual(await (await host.request('/api/projects')).json(), [])
+    assert.match(await (await host.request('/')).text(), /<title>GAUGE<\/title>/)
   } finally {
-    child.stdin.end()
-    const [code] = await exited
-    clearTimeout(guard)
-    assert.equal(code,0)
+    await host.close()
   }
-  console.log('✓ ZIP 解压、签名、空白项目、Word 解析、桌面端口和退出回收验证通过')
+  console.log('✓ ZIP 解压、签名、空白项目、Word 解析、桌面会话隔离和退出回收验证通过')
   for (const file of ['features-browser.mjs','projects-browser.mjs']) {
     run(node,[join(studio,'studio',file)],studio)
   }
