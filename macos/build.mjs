@@ -89,8 +89,8 @@ function sources(icon) {
   }
   assert.ok(lstatSync(join(studio, 'studio')).isDirectory())
   const lock = JSON.parse(extract('package-lock.json'))
-  const { name, type, dependencies } = JSON.parse(extract('package.json'))
-  writeFileSync(join(app, 'package.json'), JSON.stringify({ name, type, private:true, dependencies }))
+  const { name, type, license, dependencies } = JSON.parse(extract('package.json'))
+  writeFileSync(join(app, 'package.json'), JSON.stringify({ name, type, license, private:true, dependencies }))
   ensure(join(app,'studio'))
   for (const filename of runtimeFiles) {
     let body = extract('studio/' + filename)
@@ -147,6 +147,8 @@ function runtime() {
     '-mmacosx-version-min=14.0','-framework','Cocoa','-framework','WebKit',
     join(src,'GAUGE.m'),'-o',join(bin,'GAUGE')])
   copy(join(src,'Info.plist'),join(contents,'Info.plist'))
+  copy(join(root,'LICENSE'),join(resources,'GAUGE-LICENSE.txt'))
+  copy(join(root,'THIRD_PARTY_NOTICES.md'),join(resources,'THIRD_PARTY_NOTICES.md'))
   copy(license,join(resources,'Node-LICENSE.txt'))
   const archs = execFileSync('/usr/bin/lipo',['-archs',process.execPath],{encoding:'utf8'}).trim()
   if (archs === 'arm64') copy(process.execPath,node)

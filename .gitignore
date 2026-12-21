@@ -1,6 +1,8 @@
 # Source checkout only. Keep private workspaces, documents and reports local by default.
 /*
 !/.gitignore
+!/LICENSE
+!/THIRD_PARTY_NOTICES.md
 !/README.md
 !/package.json
 

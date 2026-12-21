@@ -1,5 +1,6 @@
 {
   "name": "agent-evaluation-workspace",
+  "license": "MIT",
   "type": "module",
   "private": true,
   "engines": {

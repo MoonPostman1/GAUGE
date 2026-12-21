@@ -5,12 +5,13 @@
 <h1 align="center">GAUGE评测台</h1>
 
 <p align="center">
-  一款面向产品、开发和测试团队的 Mac 桌面应用。<br>
+  一款面向产品、开发和测试团队的开源 Mac 桌面应用。<br>
   从产品需求出发，找出没测到的流程，核对 Agent 实际做了什么，再决定这个版本能否上线。
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/GAUGE-1.2.0-0b6ff4?style=flat-square" alt="GAUGE 1.2.0">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-168f67?style=flat-square" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/Node.js-26.14.0%20bundled-339933?style=flat-square&amp;logo=node.js&amp;logoColor=white" alt="内置 Node.js 26.14.0">
   <img src="https://img.shields.io/badge/Promptfoo-0.128.0-7154b3?style=flat-square" alt="Promptfoo 0.128.0">
   <img src="https://img.shields.io/badge/macOS-14%2B%20%C2%B7%20Apple%20Silicon-27344a?style=flat-square&amp;logo=apple&amp;logoColor=white" alt="macOS 14 及以上，Apple 芯片">
@@ -57,7 +58,7 @@ GAUGE 把这三个问题拆成独立的检查项。工具轨迹能显示调用�
 
 GAUGE 适用于 **Apple 芯片的 Mac，macOS 14 或更高版本**。安装包内置运行环境和评测引擎，日常使用无需终端、外部浏览器或另装 Node.js。
 
-1. 登录有仓库访问权限的 GitHub 账号，下载 [GAUGE-macOS-Apple-Silicon.zip](https://github.com/MoonPostman1/GAUGE/releases/latest/download/GAUGE-macOS-Apple-Silicon.zip)。也可以在 [Releases](https://github.com/MoonPostman1/GAUGE/releases/latest) 中选择同名附件。页面里的 Source code 供开发者使用。
+1. 直接下载 [GAUGE-macOS-Apple-Silicon.zip](https://github.com/MoonPostman1/GAUGE/releases/latest/download/GAUGE-macOS-Apple-Silicon.zip)，或在 [Releases](https://github.com/MoonPostman1/GAUGE/releases/latest) 中选择同名附件。页面里的 Source code 供开发者使用。
 2. 解压，将 `GAUGE.app` 拖入「应用程序」。
 3. 在「应用程序」中双击 GAUGE，或者按 `⌘ 空格` 搜索 GAUGE。首次安装会看到空白项目列表。
 
@@ -165,8 +166,12 @@ npm run test:mac
 | `npm run package:mac` | 依据运行文件清单构建，执行测试，签名并输出 `同事接入/GAUGE-macOS-Apple-Silicon.zip` |
 | `npm run test:mac` | 解压分发包，检查签名、会话隔离、空白工作区、钥匙串组件和包内评测引擎 |
 
-## 授权与反馈
-
-本仓库未附 GAUGE 的开源许可证。Node.js 的授权说明见[随附文件](macos/LICENSE-node-v26.14.0.txt)，其他依赖沿用各自的许可。
+## 反馈与贡献
 
 遇到问题时，请在 [Issues](https://github.com/MoonPostman1/GAUGE/issues) 中说明版本、接入方式、最小复现步骤、预期和实际结果。请用虚构数据替换真实业务内容。
+
+欢迎提交 Pull Request。修改判分逻辑时，请附上可复现的模拟用例和预期结果。提交前运行 `npm test`，并检查改动中是否包含密钥、内部接口地址、项目数据、日志或未脱敏截图。
+
+## 开源许可
+
+GAUGE 原创代码采用 [MIT 许可证](LICENSE)。随应用分发的 Node.js 和第三方组件沿用各自的许可，详见[第三方组件与许可说明](THIRD_PARTY_NOTICES.md)。
