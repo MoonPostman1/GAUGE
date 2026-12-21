@@ -1,0 +1,25 @@
+{
+  "name": "agent-evaluation-studio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node studio/server.mjs",
+    "check": "node studio/check.mjs",
+    "test": "npm run check && node --test studio/*.test.mjs && node studio/features-browser.mjs && node studio/projects-browser.mjs",
+    "package:agents": "npm run check && node studio/package.mjs"
+  },
+  "dependencies": {
+    "@napi-rs/keyring": "2.1.3",
+    "elkjs": "0.10.0",
+    "fflate": "0.8.4",
+    "playwright-core": "1.66.0",
+    "promptfoo": "0.128.0"
+  },
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26"
+  },
+  "optionalDependencies": {
+    "gcp-metadata": "7.0.1",
+    "node-domexception": "file:studio/native-domexception"
+  }
+}

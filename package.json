@@ -1,0 +1,17 @@
+{
+  "name": "agent-evaluation-workspace",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26"
+  },
+  "scripts": {
+    "start": "node Agent-Studio/studio/server.mjs",
+    "studio": "npm start",
+    "check": "npm --prefix Agent-Studio run check",
+    "test": "npm --prefix Agent-Studio test",
+    "package:mac": "npm run package:agents && node macos/build.mjs",
+    "test:mac": "node macos/test.mjs",
+    "package:agents": "npm --prefix Agent-Studio run package:agents && node -e \"const fs=require('node:fs'); fs.mkdirSync('同事接入',{recursive:true}); fs.renameSync('Agent-Studio/dist/Agent-Studio.zip','同事接入/Agent-Studio.zip')\""
+  }
+}
