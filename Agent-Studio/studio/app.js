@@ -1,4 +1,16 @@
 import {
+  logoField,
+  panorama,
+  segments,
+  distribution,
+  pulse,
+  forecast,
+  dialField,
+  syncDial,
+  bindDials,
+  adjustDial
+} from './instruments.js'
+import {
   freezeForm,
   suiteList,
   suiteDetails,
@@ -45,10 +57,13 @@ import {
   flowMap,
   logView,
   logRows,
+  signalDetail,
+  probeValues,
   voteControls,
   voteSummary,
   duration
 } from './panels.js'
+bindDials()
 const modal = $('#editor')
 let db,
   page = 'home',
@@ -78,7 +93,8 @@ let db,
   tab = '全部批次',
   incidentFilter = '本批问题',
   evidence
-let agentDraft = {},
+let inspectedAgent = '',
+  agentDraft = {},
   chartIndex = -1,
   expanded = false,
   chartScale = 'width',
@@ -158,18 +174,22 @@ modal.addEventListener('close', () => {
 function frame() {
   const name = db.settings.name
   document.title = name + ' · ' + pages[page]
-  $('#sidebar').innerHTML =
-    `<div class="brand">${mark}<div><b>GAUGE</b><small>本机工作区</small></div></div>
- <nav>${Object.entries(pages)
-   .map(
-     ([id, title], i) =>
-       (i === 2 ? '<div class="cap">用例管理</div>' : i === 4 ? '<div class="cap">执行与复盘</div>' : '') +
-       `<button data-do="nav" data-v="${id}" class="${page === id ? 'active' : ''}">${icon(id, 18)}${title}${id === 'book' ? '<span class="count">' + db.cases.length + '</span>' : ''}</button>`
-   )
-   .join('')}</nav>
- <div class="foot">${link('评测设置', 'settings', '', 'gear')}<div><span class="dot"></span>本机工作区</div><small class="tight">由 Promptfoo 驱动</small></div>`
-  $('#bar').innerHTML =
-    `<div class="row projectTitle"><b>${esc(name)}</b> ${pill(db.project.environment, 'cold')} ${link('产品设置', 'projectEdit')}</div><div class="row">${link('切换项目', 'switchProject', '', 'layers')}${btn('设置', 'settings', '', 'icon', 'gear')}</div>`
+  $('#bar').innerHTML = `
+    <div class="brand"><button data-do="overview" aria-label="评测总览" class="homeMark">${mark}<b>GAUGE</b></button>
+      <nav aria-label="页面导航"><details id="pageMenu">
+        <summary class="active" data-v="${page}">${pages[page]}</summary>
+        <div class="destinations">${Object.entries(pages)
+          .map(([id, title]) => btn(title, 'nav', id, id === page ? 'current' : '', id))
+          .join('')}
+          <small>本机工作区 · 由 Promptfoo 驱动</small></div>
+      </details></nav>
+    </div>
+    <div class="row projectTitle">
+      <button type="button" class="link switcher" data-do="switchProject" aria-label="切换项目" title="切换项目">
+      ${icon('layers')}<b>${esc(name)}</b><span>${esc(db.project.environment)}</span></button>
+      ${link('产品设置', 'projectEdit')}${link('评测设置', 'settings', '', 'gear')}
+    </div>`
+  $('#page').dataset.page = page
   live()
 }
 function live() {
@@ -210,7 +230,7 @@ async function go(target, id = '', keep = false) {
   frame()
   $('#page').innerHTML = {
     home,
-    agents: () => agentList(db),
+    agents: () => agentList(db, inspectedAgent),
     logs: logsPage,
     doc: designPage,
     book: library,
@@ -218,13 +238,13 @@ async function go(target, id = '', keep = false) {
     report: reportPage,
     search: reviewPage
   }[page]()
+  if (page === 'agents' && inspectedAgent)
+    $('.agentRow[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' })
+  if (page === 'logs') $('#logBatch')?.setAttribute('aria-label', '评测批次')
   if (page === 'doc' && draftData) resizeChart(chartScale, nodeFocus)
   if (page === 'logs' && logId) await refreshLog()
   if (page === 'play' && db.current?.status === '运行中') await previewLog(db.current)
   if (!keep) window.scrollTo(0, 0)
-  const nav = $('nav'),
-    active = nav.querySelector('.active')
-  if (active && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = active.offsetLeft - nav.offsetLeft - 10
   const path =
     '#' +
     page +
@@ -242,19 +262,17 @@ function metrics(r) {
  ${stat('每次都过 · pass^' + r.k, s.all, '/ ' + s.size, '有 ' + (s.any - s.all) + ' 题表现不稳定', 'layers')}
  ${stat('问题与观察', typeof r.issues === 'number' ? r.issues : r.issues.length, '项', s.ok + ' / ' + s.checks + ' 项有效检查通过', 'search')}</div>`
 }
-function trend(runs) {
-  if (!runs.length) return '<p>完成一次全量评测后会在这里显示趋势。</p>'
-  const points = runs.slice(0, 7).reverse()
-  const x = (i) => 55 + (i * 473) / Math.max(1, points.length - 1),
-    y = (v) => 160 - 130 * v
-  const line = (fn) => points.map((r, i) => x(i) + ',' + y(fn(r.score))).join(' ')
-  const p = line((s) => s.rate)
-  return `<svg class="trend" viewBox="0 0 570 200" role="img" aria-label="历次执行通过率及全部通过的题目占比"><defs><linearGradient id="shade" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#139373" stop-opacity=".12"/><stop offset="1" stop-color="#139373" stop-opacity=".01"/></linearGradient></defs>
- ${[1, 0.75, 0.5, 0.25, 0].map((v) => `<path d="M48 ${y(v)}H549" stroke="#dee7ea" stroke-dasharray="4 4"/><text x="0" y="${y(v) + 4}">${pct(v)}</text>`).join('')}
- <polygon points="55,160 ${p} ${x(points.length - 1)},160" fill="url(#shade)"/>
- <polyline points="${line((s) => s.all / s.size)}" fill="none" stroke="#789ce0" stroke-width="2.2" stroke-dasharray="5 4"/>
- <polyline points="${p}" fill="none" stroke="#0b886c" stroke-width="3" stroke-linejoin="round"/>
- ${points.map(({ score: s, label, created }, i) => `<g><title>${esc(label)} · ${rate(s)} 次通过，每次都过 ${s.all} 题</title><circle cx="${x(i)}" cy="${y(s.all / s.size)}" r="4" fill="#789ce0"/><circle cx="${x(i)}" cy="${y(s.rate)}" r="4.5" stroke-width="2" stroke="#098466" fill="white"/><text class="point" x="${x(i)}" y="${y(s.rate) - 11}" text-anchor="middle">${pct(s.rate)}</text><text x="${x(i)}" y="188" text-anchor="middle">${esc(points.length <= 5 && label.length <= 6 ? label : time(created).slice(-5))}</text></g>`).join('')}</svg>`
+function overview(points, idx, r) {
+  const { any, all, size } = r.score
+  return (
+    panorama(points, idx, r) +
+    `<div class="metrics">
+  ${stat('至少过一次 · pass@' + r.k, any, '/ ' + size, '每题 ' + r.k + ' 次，答对过就计入', 'target')}
+  ${stat('每次都过 · pass^' + r.k, all, '/ ' + size, any - all + ' 题表现不稳定', 'layers')}
+  ${stat('问题与观察', r.issues, '项', '业务未过 ' + r.score.failed + ' · 未决 ' + (r.score.errors + r.score.pending), 'alert')}
+  ${stat('抽查进度', r.reviewed, '/ ' + r.sample.ids.length, '待抽查 ' + (r.sample.ids.length - r.reviewed) + ' 题', 'search')}
+  </div>`
+  )
 }
 function historyTable(rows) {
   return table(
@@ -262,15 +280,20 @@ function historyTable(rows) {
     rows
       .map(
         (r) =>
-          `<tr><td class="title">${link(r.label, 'report', r.id)}<small>${esc(agentTitle(r.agent))} · ${time(r.created)} · ${esc(db.project.name)}</small></td><td class="nowrap">${tag(r.kind)}　${r.score.size} 题 × ${r.k}</td><td class="nowrap"><b class="${r.score.rate === 1 ? 'up' : ''}">${rate(r.score)}</b>　${pct(r.score.rate)}</td><td>${r.score.all} / ${r.score.size}</td><td>${r.issues ? pill(r.issues + ' 项', 'gold') : '—'}</td><td>${link(r.reviewed + ' / ' + r.sample.ids.length + ' 题', 'review', r.id)}</td><td class="right">${link('报告', 'report', r.id, 'right')}</td></tr>`
+          `<tr><td class="title">${link(r.label, 'report', r.id)}<small>${esc(agentTitle(r.agent))} · ${time(r.created)} · ${esc(db.project.name)}</small></td><td class="nowrap">${tag(r.kind)}　${r.score.size} 题 × ${r.k}</td><td class="nowrap">${segments(r.score.rate)}<b class="${r.score.rate === 1 ? 'up' : ''}">${rate(r.score)}</b>　${pct(r.score.rate)}</td><td>${r.score.all} / ${r.score.size}</td><td>${r.issues ? pill(r.issues + ' 项', 'gold') : '—'}</td><td>${link(r.reviewed + ' / ' + r.sample.ids.length + ' 题', 'review', r.id)}</td><td class="right">${link('报告', 'report', r.id, 'right')}</td></tr>`
       )
       .join('')
   )
 }
-function home() {
-  const r = regular()
-  const recent = db.runs[0],
-    hist = db.runs.filter((x) => x.kind === '全量' && x.agent.id === r?.agent.id)
+function home(index) {
+  const latest = regular()
+  const points = db.runs
+    .filter((x) => x.kind === '全量' && x.agent.id === latest?.agent.id)
+    .slice(0, 7)
+    .reverse()
+  const idx = index ?? points.length - 1
+  const r = points[idx] || latest
+  const recent = db.runs[0]
   const issues = db.issues.filter((x) => x.run === r?.id),
     fresh = db.cases.filter((c) => c.status === '草稿')
   const toReview = r ? r.sample.ids.length - r.reviewed : 0
@@ -278,13 +301,11 @@ function home() {
     `<div class="entry"><i class="${cls}">${icon(ico, 18)}</i><div class="detail"><h3>${esc(title)}</h3><p>${esc(text)}</p></div>${button}</div>`
   return (
     head(
-      '评测总览',
+      r ? r.label : '评测总览',
       r
         ? agentTitle(r.agent) +
-            ' · 最近' +
+            (r === latest ? ' · 最近' : ' · ') +
             r.kind +
-            ' · ' +
-            r.label +
             '　' +
             time(r.created) +
             '　' +
@@ -299,20 +320,19 @@ function home() {
         btn('新建评测', 'nav', 'play', 'primary', 'play')
     ) +
     `<div class="stack">
- ${r ? metrics(r) : ''}
- <div class="split"><section class="card">${
-   hist.length
-     ? `<div class="between"><h2>通过率趋势</h2><div class="row"><span class="legend">执行通过率</span><span class="legend blue">每次都过占比</span></div></div>${trend(hist)}<small class="tight">展示同一 Agent 的全量批次成绩。题库或评分变化请看报告中的可比题。</small>`
-     : `<h2>完成第一轮评测</h2>
+ ${
+   r
+     ? `<div id="overview">${overview(points, idx, r)}</div>`
+     : `<div class="split guide"><div class="scope ribbon">${logoField()}</div><section class="card"><h2>完成第一轮评测</h2>
  ${entry('agents', '', '接入测试环境', db.agents.length ? '已配置 ' + db.agents.length + ' 个连接' : '用测试账号验证请求与回复。', link('接入', 'nav', 'agents'))}
  ${entry('doc', '', '检查流程与证据', db.documents.length ? '已保存 ' + db.documents.length + ' 份流程' : '导入 PRD，逐节点补齐用例和判分规则。', link('设计', 'nav', 'doc'))}
- ${entry('play', '', '先试跑，再全量', '先用一两题核实结果，再运行选定题集。', link('运行', 'nav', 'play'))}`
- }</section>
- <section class="card"><div class="between"><h2>复盘与跟进</h2>${link('查看全部', 'nav', 'search')}</div>
+ ${entry('play', '', '先试跑，再全量', '先用一两题核实结果，再运行选定题集。', link('运行', 'nav', 'play'))}</section></div>`
+ }
+ <section class="card follow"><div class="between"><h2>复盘与跟进</h2>${link('查看全部', 'nav', 'search')}</div>
  ${entry(
    'alert',
    'gold',
-   !r ? '还没有已完成的批次' : issues.length ? '有 ' + issues.length + ' 项问题或观察' : '最近一批未发现问题',
+   !r ? '还没有已完成的批次' : issues.length ? '有 ' + issues.length + ' 项问题或观察' : '本批未发现问题',
    distinct(issues.map((x) => x.id + ' ' + x.title))
      .join('、')
      .slice(0, 65) || (r ? '仍可抽查答对的题，找出遗漏。' : '先新建一条对话题，并核对第一份试跑结果。'),
@@ -320,7 +340,7 @@ function home() {
  )}
  ${entry('search', 'cold', '待抽查 ' + toReview + ' 题', r ? '按 ' + r.sample.percent + '% 抽取，逐次查看原话与得分。' : '暂无待抽查批次', r ? link('抽查', 'sampleTab', r.id) : '')}
  ${recent?.kind === '试跑' ? entry('play', 'good', '最近试跑 · ' + rate(recent.score), recent.label, link('查看', 'report', recent.id)) : entry('book', 'good', '用例库 · ' + db.cases.length + ' 题', fresh.length + ' 题待确认，' + db.cases.filter((c) => c.levels.includes('错题级')).length + ' 道错题持续回归。', link('管理', 'nav', 'book'))}
- </section></div>
+ </section>
  <section class="card flat"><div class="pad between"><h2>评测记录</h2>${tabs(['全部批次', '全量', '试跑'], tab, 'historyTab')}</div>${historyTable(db.runs.filter((r) => tab === '全部批次' || r.kind === tab))}</section></div>`
   )
 }
@@ -363,11 +383,12 @@ function designPage() {
     head(
       '从 PRD 设计用例',
       '按业务、流程和步骤拆解。新题先存为草稿，已有题直接关联。',
-      btn('手动新建', 'new', '', '', 'add')
+      (d ? btn('业务全流程图', 'goToSection', 'designOutput', '', 'doc') : '') +
+        btn('手动新建', 'new', '', '', 'add')
     ) +
     `<div class="stack">
 ${stored ? `<section class="card stack"><h2>已保存流程</h2><div class="stored">${stored}</div></section>` : ''}
-<section class="card"><div class="between"><h2>1　导入需求</h2><div class="actions">${link('流程示例', 'flowExample')}<input type="file" hidden id="file" accept=".docx,.md,.txt,.markdown">${btn('导入文件', 'file', '', 'small', 'doc')}</div></div>
+<section class="card" id="importDesign"><div class="between"><h2>导入需求</h2><div class="actions">${link('流程示例', 'flowExample')}<input type="file" hidden id="file" accept=".docx,.md,.txt,.markdown">${btn('导入文件', 'file', '', 'small', 'doc')}</div></div>
 <div class="pair"><div class="stack">${field('文档名称', input('docName', docName, '如 点餐流程 v1.2'))}${area('prdText', docText, d ? 6 : 12, '粘贴 PRD、流程或验收条件，也可导入 Word、Markdown 或 TXT。\n\n## 点餐\n流程：查菜单 → 加入购物车 → 确认下单\n用户问“加一份面到购物车”，预期：回查字段：cart.items.0.qty = 1')}</div>
 <div class="stack"><div class="inset"><b>本地拆解</b><p>用箭头标出流程，用引号标出用户原话。可写明「响应字段：order.status = paid」。保存后可继续编辑流程和关联。</p></div>
 <label class="choice block"><input type="checkbox" id="ai" ${!designers.length ? 'disabled' : ''} ${docAI && designers.length ? 'checked' : ''}><span><b>用模型理解产品、补充边界与异常场景</b><small>${designers.length ? '开启后点击拆解，会把产品背景、约束、样例、契约与文档发送给所选模型。请先脱敏，调用可能计费。' : '先在 Agent 接入中添加 OpenAI 兼容连接即可启用。'}</small></span></label>
@@ -386,9 +407,9 @@ ${designers.length ? select('designer', models, designModel) : link('接入设�
 <small>本地最多 60 题。模型最多 20 题、36,000 字。自动试跑会保存草稿，向被测端发送问题。涉及模型判分或证据待补的用例请手动设置试跑。</small></div></div></section>
  ${
    d
-     ? `<section class="card" id="designOutput"><div class="between"><h2>2　${esc(d.name)} · ${d.items.length} 题</h2><div class="actions">${link('全选', 'chooseAll')}${link('清空选择', 'chooseNone')}</div></div><p>${esc(d.focus)} ${d.found > d.items.length ? '已找到 ' + d.found + ' 条，仅展示前 ' + d.items.length + ' 条。' : ''}</p>
-${d.designer ? `<div class="inset tight"><b>${esc(d.designer)} · ${d.version ? '已存 v' + d.version : '待保存'}</b><p>${esc(d.summary)}</p>${missing.length ? `<div class="notice warning tight">待配置业务证据 · ${missing.length} 题<div class="stored">${missing.map(({ c, i }) => link(c.title, c.existing ? 'edit' : 'editDraft', c.existing || i)).join('')}</div><small>在业务字段核验中选择来源、路径和预期值。需要回查时，请同时在 Agent 连接中配置只读接口。</small></div>` : ''}${(d.risks || []).map((r) => '<p>需关注　' + esc(r) + '</p>').join('')}${d.changes ? '<p>本次与上一份同名需求相比　' + (d.changes.length ? d.changes.map(esc).join('、') : '没有识别到节点变化') + '</p>' : ''}${d.retained ? '<small>保留 ' + d.retained + ' 处关联</small>' : ''}</div>` : ''}
+     ? `<section class="card" id="designOutput"><div class="between"><h2>${esc(d.name)} · ${d.items.length} 题</h2><div class="actions">${d.risks?.length ? btn('需关注 · ' + d.risks.length + ' 项', 'goToSection', 'designNotes', 'small warn') : ''}${missing.length ? btn('待配置业务证据 · ' + missing.length + ' 题', 'goToSection', 'designNotes', 'small warn') : ''}${btn('导入需求', 'goToSection', 'importDesign', 'small', 'doc')}${link('全选', 'chooseAll')}${link('清空选择', 'chooseNone')}</div></div><p>${esc(d.focus)} ${d.found > d.items.length ? '已找到 ' + d.found + ' 条，仅展示前 ' + d.items.length + ' 条。' : ''}</p>
 <section id="flowMap" class="${expanded ? 'expanded' : ''}">${drawMap()}</section>
+<div id="designNotes">${d.designer ? `<div class="inset tight"><b>${esc(d.designer)} · ${d.version ? '已存 v' + d.version : '待保存'}</b><p>${esc(d.summary)}</p>${missing.length ? `<div class="notice warning tight">待配置业务证据 · ${missing.length} 题<div class="stored">${missing.map(({ c, i }) => link(c.title, c.existing ? 'edit' : 'editDraft', c.existing || i)).join('')}</div><small>在业务字段核验中选择来源、路径和预期值。需要回查时，请同时在 Agent 连接中配置只读接口。</small></div>` : ''}${(d.risks || []).map((r) => '<p>需关注　' + esc(r) + '</p>').join('')}${d.changes ? '<p>本次与上一份同名需求相比　' + (d.changes.length ? d.changes.map(esc).join('、') : '没有识别到节点变化') + '</p>' : ''}${d.retained ? '<small>保留 ' + d.retained + ' 处关联</small>' : ''}</div>` : ''}</div>
  ${d.items.map(item).join('')}</section>
  <div class="sticky card between"><b id="picked">已选 ${chosen.size} 题</b><div class="actions">${btn(d.draft ? '保存流程与用例' : '保存到用例库', 'saveDraft', 'save')}${btn('入库并设置试跑', 'saveDraft', 'try', 'primary', 'play')}</div></div>`
      : ''
@@ -408,6 +429,22 @@ function filterCases() {
         .includes(query.toLowerCase().trim())
   )
 }
+const tierStyle = (name) => ({ 黄金级: 'gold', 必过级: 'must', 错题级: 'miss', 挑战级: 'extra' })[name] || ''
+function tierHeader() {
+  return db.levels
+    .map((l) => `<span class="tier ${tierStyle(l)}" title="${esc(l)}">${esc(l.replace(/级$/, ''))}</span>`)
+    .join('')
+}
+function tierLights(c) {
+  const label = esc(c.levels.join('、') || '未分级')
+  return `<div class="tiers" role="img" title="${label}" aria-label="${label}">${db.levels.map((l) => `<span class="tier ${tierStyle(l)}"><i class="${c.levels.includes(l) ? 'lit' : ''}"></i></span>`).join('')}</div>`
+}
+function checkLamps(checks) {
+  const { rules, llm } = counts(checks)
+  const bars = (type, n) =>
+    `<span class="${type}">${Array.from({ length: Math.min(n, 12) }, () => '<i></i>').join('')}</span>`
+  return `<div class="checkLamps" aria-hidden="true">${bars('up', rules)}${bars('modelChecks', llm)}${bars('idle', Math.max(0, 8 - rules - llm))}</div>`
+}
 function library() {
   return (
     head(
@@ -420,7 +457,7 @@ function library() {
         btn('手动新建', 'new', '', 'primary', 'add')
     ) +
     `<div class="stack">
- <div class="metrics">${db.levels.map((l, i) => `<section class="stat card"><div class="between">${tag(l)}${link('筛选', 'level', l)}</div><div class="number">${db.cases.filter((c) => c.levels.includes(l) && c.status !== '已归档').length}<em>题</em></div><small>${['固定题面和检查，跨版本比较', '有一次未通过就标记风险', '复查旧问题，保留历史依据', '补充边界、越权和异常流程'][i]}</small></section>`).join('')}</div>
+ <div class="row tierFilters">${db.levels.map((l, i) => `<button class="tier ${tierStyle(l)}" aria-pressed="${level === l}" data-do="level" data-v="${esc(l)}" title="${['固定题面和检查，跨版本比较', '有一次未通过就标记风险', '复查旧问题，保留历史依据', '补充边界、越权和异常流程'][i]}"><i class="lit"></i>${esc(l)} <b class="mono">${db.cases.filter((c) => c.levels.includes(l) && c.status !== '已归档').length}</b></button>`).join('')}<small>不含已归档 · 可多级归类</small></div>
  <section class="card flat"><div class="toolbar pad">${input('q', query, '搜索题号、名称、原话或负责人', 'search', 'class="flex"')}${select('level', ['全部级别', ...db.levels], level)}${select('source', ['全部来源', ...distinct(db.cases.map((c) => c.group))], group)}${select('task', ['全部任务', ...distinct(db.cases.map((c) => c.task))], task)}${select('status', ['全部状态', '在用', '草稿', '已归档'], status)}${link('重置', 'reset')}</div><div id="bookRows">${bookRows()}</div></section></div>`
   )
 }
@@ -429,11 +466,19 @@ function bookRows() {
   return (
     `<div class="between pad inset"><div class="actions"><span>共 ${cases.length} 题，已选 ${selected.size} 题</span>${link('选中筛选结果', 'pickAll')}${link('清空', 'unselect')}</div><div class="actions">${btn('冻结评测集', 'freeze', '', 'small')}${btn('导出所选', 'exportSet', '', 'small')}${btn('批量维护', 'bulk', '', 'small')}${btn('补充用例', 'supplement', '', 'small', 'spark')}${btn('评测所选', 'toRun', '', 'primary small', 'play')}</div></div>` +
     table(
-      ['', '用例与来源', '任务', '分级', '状态', '运行方式', '操作'],
+      [
+        '',
+        '用例与来源',
+        '任务',
+        '<div class="tiers">' + tierHeader() + '</div>',
+        '状态',
+        '判分项与运行方式',
+        '操作'
+      ],
       cases
         .map(
           (c) =>
-            `<tr><td><input aria-label="选择 ${c.id}" type="checkbox" data-pick="${c.id}" ${selected.has(c.id) ? 'checked' : ''}></td><td class="title">${link(c.title, 'edit', c.id)}<small>${c.id} · v${c.version} · ${esc(c.source)} ${esc(c.owner)}</small></td><td class="nowrap">${esc(c.task)}</td><td><div class="row gap">${c.levels.map(tag).join('')}</div></td><td>${tag(c.status)}</td><td class="nowrap">${portable(c) ? '启用中' : '已暂停'}<small>${breakdown(c.checks)}</small></td><td class="nowrap">${link('扩题', 'variant', c.id)}${c.status !== '已归档' ? link('试跑', 'tryCase', c.id) : ''}</td></tr>`
+            `<tr><td><input aria-label="选择 ${c.id}" type="checkbox" data-pick="${c.id}" ${selected.has(c.id) ? 'checked' : ''}></td><td class="title">${link(c.title, 'edit', c.id)}<small>${c.id} · v${c.version} · ${esc(c.source)} ${esc(c.owner)}</small></td><td class="nowrap">${esc(c.task)}</td><td>${tierLights(c)}</td><td>${tag(c.status)}</td><td class="nowrap">${breakdown(c.checks)} · ${portable(c) ? '启用中' : '已暂停'}${checkLamps(c.checks)}</td><td class="nowrap">${link('扩题', 'variant', c.id)}${c.status !== '已归档' ? link('试跑', 'tryCase', c.id) : ''}</td></tr>`
         )
         .join('')
     )
@@ -555,6 +600,7 @@ function estimate() {
   const redCount = allChecks.filter((g) => g.layer === 'red').length
   const diagnostics = allChecks.filter((g) => g.layer === 'diagnostic').length
   return `<div class="between"><h2>执行预估</h2>${pill(ids.length + ' 题', 'good')}</div>
+ ${forecast(pilotIds.length, total)}
  <div class="entry"><div class="detail"><b>先试跑</b><p>${pilotIds.length ? pilotIds.join('、') + '　各跑一次' : '跳过试跑'}</p></div><b>${pilotIds.length} 次</b></div>
  <div class="entry"><div class="detail"><b>选定范围全量执行</b><p>${mode === 'pilot' ? '仅试跑' : ids.length + ' 题 × ' + k + ' 次' + (mode === 'auto' ? '，试跑全过才开始' : '')}</p></div><b>${total - pilotIds.length} 次</b></div>
  <div class="entry"><div class="detail"><b>启用的判分项</b><p>规则裁判 ${warm.rules + full.rules * repeat} 项次 · LLM 裁判初判 ${warm.llm + full.llm * repeat} 次，每次判分最多重试 2 次，含独立复判最多 ${6 * (warm.llm + full.llm * repeat)} 次请求</p></div></div>
@@ -608,15 +654,14 @@ function runner() {
     head(
       '运行评测',
       '试跑与正式成绩分开保存。全量批次会重新独立执行每道题。',
-      btn('从用例库选择', 'nav', 'book', '', 'book')
+      link('项目门禁', 'policy', '', 'gear') +
+        link('版本管理', 'suites', '', 'layers') +
+        btn('从用例库选择', 'nav', 'book', '', 'book')
     ) +
-    `<section id="logPreview" class="card" hidden></section><div class="split"><div class="stack"><section class="card stack">
- <div class="between"><h2>1　选择 Agent 与测试范围</h2>${link('管理接入', 'nav', 'agents', 'agents')}</div>
- ${agentPicker('targetAgent', o.agentId)}
- <div class="between"><b>评测集版本</b><div class="actions">${link('项目门禁', 'policy', '', 'gear')}${link('版本管理', 'suites', '', 'layers')}</div></div>
- ${select('suitePick', [['', '当前题库 · 最新内容'], ...db.suites.map((s) => [s.id, suiteName(s) + ' · ' + s.size + ' 题'])], o.suiteId || '')}
- <div class="between">${o.suiteId ? pill('已冻结 · ' + frozenSet.digest.slice(0, 10), 'cold') + link('查看版本差异', 'viewSuite', o.suiteId) : '<small>冻结后可跨批复测并获得上线建议。</small>' + link('冻结评测集', 'freeze')}</div>
-<div class="inset"><b>${esc(db.project.name)} · ${esc(db.project.environment)}</b><p>${o.suiteId ? '题面、判分项和顺序已锁定，可切换 Agent。' : '默认选取本项目在用且有启用判分项的用例。请核对连接和账号权限。'}</p>${o.suiteId ? '' : link('新建用例', 'newPortable', '', 'add')}</div>
+    `<section id="logPreview" class="card" hidden></section><div class="split consolePlan"><div class="stack"><section class="card stack">
+ <div class="pair">${agentPicker('targetAgent', o.agentId)}${field('评测集版本', select('suitePick', [['', '当前题库 · 最新内容'], ...db.suites.map((s) => [s.id, suiteName(s) + ' · ' + s.size + ' 题'])], o.suiteId || ''))}</div>
+ <div class="between">${link('管理接入', 'nav', 'agents', 'agents')}${o.suiteId ? pill('已冻结 · ' + frozenSet.digest.slice(0, 10), 'cold') + link('查看版本差异', 'viewSuite', o.suiteId) : '<small>冻结后可跨批复测并获得上线建议。</small>' + link('冻结评测集', 'freeze')}</div>
+<div class="between scopeHint"><p>${esc(db.project.name)} · ${esc(db.project.environment)}　${o.suiteId ? '题面、判分项和顺序已锁定，可切换 Agent。' : '默认选取本项目在用且有启用判分项的用例。请核对连接和账号权限。'}</p>${o.suiteId ? '' : link('新建用例', 'newPortable', '', 'add')}</div>
  <div class="pair">${field('评测名称', input('runName', o.label, '如 对话改版 v1.3'))}${o.suiteId ? field('用例范围', input('frozenScope', cs.length + ' 题 · 锁定', '', 'text', 'disabled')) : field('用例范围', select('scope', scopeList(), o.scope))}</div>
  <details><summary>已选 ${cs.length} 题 · 试跑默认取前几题</summary><div class="pick">${cs.map((c) => `<div class="between"><span class="flex">${esc(c.id + ' · ' + c.title)} ${tag(c.status)}</span>${o.suiteId ? 'v' + c.version : link('置顶', 'first', c.id) + link('移除', 'remove', c.id)}</div>`).join('')}</div></details>
  <div class="pair">${field(
@@ -641,9 +686,9 @@ function runner() {
      o.pilot
    )
  )}</div>
- <div class="pair">${field('每题次数 k · 1 至 20', input('k', o.k, '', 'number', 'min="1" max="20"'))}${field('抽查比例 · %', input('percent', o.percent, '', 'number', 'min="0" max="100"'))}</div><p class="smalltext">pass@k 指 k 次中至少过一次。必过级同时要求每次通过。异常单独标记，不计入通过次数。</p>
- </section><section class="card stack"><h2>2　记录本轮改动</h2>${area('change', o.change, 3, '这次改了什么？例如，增加缺失信息追问，修复了重复提交。')}<details><summary>各任务改动说明 · ${tasks.length} 项</summary><div class="stack">${tasks.map((t) => field(t, `<textarea rows="2" data-note="${esc(t)}">${esc(o.notes?.[t])}</textarea>`)).join('')}</div></details><small>报告会保留这些说明，并比对评测台代码指纹和用例检查变化。</small></section>
- </div><div><section class="card" id="estimate">${estimate()}</section></div></div>`
+ <div class="pair knobs">${dialField('k', '每题次数 k', o.k, 1, 20)}${dialField('percent', '抽查比例', o.percent, 0, 100)}</div><p class="smalltext">pass@k 指 k 次中至少过一次。必过级同时要求每次通过。异常单独标记，不计入通过次数。</p>
+ </section><section class="card stack"><h2>记录本轮改动</h2>${area('change', o.change, 3, '这次改了什么？例如，增加缺失信息追问，修复了重复提交。')}<details><summary>各任务改动说明 · ${tasks.length} 项</summary><div class="stack">${tasks.map((t) => field(t, `<textarea rows="2" data-note="${esc(t)}">${esc(o.notes?.[t])}</textarea>`)).join('')}</div></details><small>报告会保留这些说明，并比对评测台代码指纹和用例检查变化。</small></section>
+ </div><div><section class="card scope" id="estimate">${estimate()}</section></div></div>`
   )
 }
 const runSelect = () =>
@@ -662,6 +707,7 @@ function resultBreakdown(r) {
   const groups = ['业务未过', '裁判异常', '证据待核', '回查异常', '执行异常']
   return `<section class="card stack outcomeBreakdown"><div class="between"><h2>原始结果分类</h2>
     <small>按作答次数统计，展开查看原话与依据</small></div>
+    ${distribution([score.count, ...groups.map((label) => r.rows.filter((row) => rowVerdict(row) === label).length)])}
     <div class="outcomeGrid"><div class="goodCount">通过 <b>${score.count}</b></div>
     ${groups
       .map((label) => {
@@ -701,8 +747,8 @@ function reportPage() {
   })
   return (
     head(
-      '评测报告',
-      '按任务和用例展开，点击题号可查看每次回答和具体判分。',
+      r.label,
+      agentTitle(r.agent) + ' · ' + r.kind + '　' + s.size + ' 题 × ' + r.k + ' 次',
       link('过程日志', 'openLogs', viewId, 'logs') +
         link('问题与抽查', 'review', viewId, 'search') +
         `<a class="btn" href="/api/export?project=${encodeURIComponent(projectId)}&amp;id=${encodeURIComponent(viewId)}&amp;baseline=${encodeURIComponent(baseId)}">${icon('down')} 下载报告</a>` +
@@ -712,13 +758,15 @@ function reportPage() {
         btn('再次评测', 'again', viewId, 'primary', 'play')
     ) +
     `<div class="stack">
- <section class="card stack"><div class="pair">${field('当前批次', runSelect())}${field('参照批次', select('baseline', options, baseId))}</div>
+ <div class="reportControls">${field('当前批次', runSelect())}${field('参照批次', select('baseline', options, baseId))}
+ <div class="tabs">${btn('门禁', 'reportJump', 'releaseSection', 'on')}${btn('任务变化', 'reportJump', 'taskChanges')}${btn('逐题结果', 'reportJump', 'caseResults')}${btn('本次改动', 'reportJump', 'runChanges')}</div></div>
+ <div id="releaseSection" class="stack">${releaseCard(r)}</div>
+ ${resultBreakdown(r)}
+ <section class="card stack">
  <div class="between"><div><h2>${esc(r.label)}　${tag(r.kind)}</h2><p>被测 Agent　${esc(agentTitle(r.agent))} ${esc(r.agent.model)} ${r.judge ? ' · 裁判 ' + esc(r.judge.model) : ''}</p><small>${time(r.created)} · 北京时间 · ${r.evalId} · ${r.version ? '版本 ' + r.version : '导入历史批次'}</small></div><div class="row">${pill(!s.required ? '本批未设必过题' : s.required + ' 道必过题 · ' + (s.required - s.blocked.length - s.unresolved.length) + ' 道通过', !s.required ? '' : s.blocked.length || s.unresolved.length ? 'cold' : 'good')}
  ${s.blocked.length ? pill('业务未过 ' + s.blocked.length, 'red') : ''}${s.unresolved.length ? pill('必过题待复核 ' + s.unresolved.length, 'gold') : ''}</div></div>
  <div class="notice ${s.errors || s.pending || s.blocked.length ? 'warning' : ''}">${old ? `与 <b>${esc(agentTitle(old.agent) + ' · ' + old.label)}</b> 相比，执行通过率从 ${pct(old.score.rate)} 到 ${pct(s.rate)}。${paired.matched ? `其中 ${paired.matched} 道可比题变化 <b>${delta(paired.delta)}</b>。` : '题面、检查方式、次数不同或存在未决项，暂无可比题。'}` : '暂未选取可比批次。'} ${c.limited ? '历史数据按题面与检查名称比对，判分实现可能有变化。' : ''}
  ${info.length ? '已排除变更题 ' + info.join('、') + '。' : ''}${c.removed.length ? '本批未测 ' + c.removed.join('、') + '。' : ''}</div></section>
- ${releaseCard(r)}
- ${resultBreakdown(r)}
  ${metrics(r)}
  ${
    s.evidence
@@ -739,16 +787,70 @@ function reportPage() {
      : '<div class="inset">本批没有业务核验证据，无法据此确认实际写入结果。</div>'
  }
  ${voteSummary(r.agreement)}
- <section class="card stack"><div class="between"><h2>本次改动</h2><span class="dim">首轮通过 ${s.first}/${s.size}　规则 ${s.rule.join('/')}　模型 ${s.semantic.join('/')}</span></div><p class="prose">${esc(r.change || '未填写改动说明。')}</p>
+ <section class="card stack" id="runChanges"><div class="between"><h2>本次改动</h2><span class="dim">首轮通过 ${s.first}/${s.size}　规则 ${s.rule.join('/')}　模型 ${s.semantic.join('/')}</span></div><p class="prose">${esc(r.change || '未填写改动说明。')}</p>
  ${c.files ? `<details><summary>与参照批次相比，评测台有 ${c.files.length} 个文件变化</summary><small>只表明文件内容发生过变化，无法据此确定成绩变化原因。</small><div class="prose tight">${esc(c.files.join('\n') || '无变化')}</div></details>` : '<small>缺少可比的代码快照，无法自动识别变更文件。</small>'}
  </section>
- <section class="card flat"><div class="pad"><h2>任务变化</h2><small>两列成绩涵盖本次涉及的题，变化值只统计两批中题面、检查和运行次数一致的题。</small></div>
+ <section class="card flat" id="taskChanges"><div class="pad"><h2>任务变化</h2><small>两列成绩涵盖本次涉及的题，变化值只统计两批中题面、检查和运行次数一致的题。</small></div>
  ${table(['任务', '参照通过', '本次通过', '可比题', '可比变化', '改动与涉及用例'], c.tasks.map((t) => `<tr><td class="nowrap"><b>${esc(t.task)}</b></td><td class="nowrap">${rate(t.before)}</td><td class="nowrap">${rate(t.now)}　${pct(t.now.rate)}</td><td>${t.matched}</td><td class="nowrap">${delta(t.delta)}</td><td class="title">${esc(r.notes[t.task] || t.details || '')}<small>${t.items.join('、')}</small></td></tr>`).join(''))}</section>
- <section class="card flat"><div class="pad between"><h2>逐题结果 · ${s.size} 题</h2><small>打开「原话与判分」可逐次评价模型裁判</small><div class="actions">${link('仅看问题', 'review', viewId)}${link('批量补充用例', 'extendAll', viewId, 'spark')}</div></div>${table(['用例', '参照', '本次原始', '变化', '问题或备注', '明细'], details.join(''))}</section>
+ <section class="card flat" id="caseResults"><div class="pad between"><h2>逐题结果 · ${s.size} 题</h2><small>打开「原话与判分」可逐次评价模型裁判</small><div class="actions">${link('仅看问题', 'review', viewId)}${link('批量补充用例', 'extendAll', viewId, 'spark')}</div></div>${table(['用例', '参照', '本次原始', '变化', '问题或备注', '明细'], details.join(''))}</section>
 <div class="inset">每次执行需满足全部启用的红线和成功必需项。质量诊断单列。响应字段反映接口返回值，写入结果请通过独立回查验证。待核实与异常计入执行总数，均不计通过。</div></div>`
   )
 }
 const reviewTabs = ['本批问题', '抽查回答', '历史问题', '历史回归题']
+function issuesFor(r, prior) {
+  return prior ? db.issues : r.issues.map((x) => ({ ...x, run: r.id }))
+}
+function issueTone(x) {
+  return x.category.includes('异常') ? 'fault' : /证据不足|诊断|人工/.test(x.category) ? 'pending' : 'fail'
+}
+function issuePanel(x, r) {
+  const row = x.run === r.id ? r.rows.find((row) => row.id === x.id && row.n === x.rounds[0]) : null
+  const g = row?.grades.find((item) => item.code === x.code)
+  const item = row && r.cases.find((c) => c.id === x.id)
+  const state = issueTone(x)
+  return `<div class="issuePanel ${state}">
+  <div class="between"><div><small>${esc(x.id)}　/　${esc(x.task)}</small><h2>${esc(item?.title || x.title)}</h2></div>
+  <div class="issueOrigin">${link(byId(x.run)?.label, 'report', x.run)}<small>涉及第 ${x.rounds.join('、')} 次</small></div></div>
+  <div class="focusProbe">
+    <div class="between"><b>${esc(x.code)}　/　${esc(x.category)}</b><small>${esc(x.title)}</small></div>
+    ${g ? probeValues(g, pulse(state)) : ''}
+    <div class="prose">${esc(x.reasons.join('\n'))}</div>
+  </div>
+  ${
+    row
+      ? `<div class="conversation"><small>用户原话</small><div class="prose">${esc(item?.question || '未记录')}</div>
+  <small>第 ${row.n} 次回答</small><div class="prose">${esc(
+    row.turns
+      ?.map((t) => t.reply)
+      .filter(Boolean)
+      .join('\n') ||
+      row.output ||
+      '本次没有返回完整回答'
+  )}</div></div>`
+      : ''
+  }
+  <div class="between"><h3>处理建议</h3>${link('查看证据', 'issueEvidence', x.run + '|' + x.id + '|' + x.rounds[0], 'search')}</div>
+  <p>${esc(x.fix)}</p>
+  <div class="actions">${btn('标为错题', 'tagMistake', x.id, 'small')}${btn('按问题补题', 'issueVariant', x.run + '|' + x.id, 'small', 'spark')}${btn('复测', 'tryCase', x.id, 'primary', 'play')}</div></div>`
+}
+function issueBoard(filtered, r) {
+  if (!filtered.length) return '<div class="card empty">未发现问题。可以进入“抽查回答”核对机器判断。</div>'
+  const names = new Map(r.cases.map((c) => [c.id, c.title]))
+  return `<div class="scope issueBoard">
+ <div class="issueBank">${filtered
+   .map(
+     (
+       x,
+       i
+     ) => `<button class="issueLine ${issueTone(x)}" aria-pressed="${i === 0}" data-do="inspectIssue" data-v="${i}">
+   <span class="between"><span class="mono">${esc(x.id)} / ${esc(x.code)}</span><span>${esc(x.category)}</span></span>
+   <b>${esc(x.run === r.id ? names.get(x.id) || x.title : x.title)}</b>
+   <small>${esc(x.run === r.id ? x.title : byId(x.run)?.label)}</small>
+ </button>`
+   )
+   .join('')}</div>
+ <div id="issueInspector">${issuePanel(filtered[0], r)}</div></div>`
+}
 function reviewPage() {
   if (!rep) return head('问题与抽查', '还没有完成的评测。')
   const r = rep
@@ -787,28 +889,17 @@ function reviewPage() {
     )}</section>`
   } else {
     const prior = incidentFilter === '历史问题',
-      all = prior ? db.issues : r.issues.map((x) => ({ ...x, run: r.id }))
+      all = issuesFor(r, prior)
     const cats = distinct(all.map((i) => i.category))
     if (!cats.includes(filter)) filter = '全部'
     const filtered = all.filter((x) => filter === '全部' || x.category === filter)
     const cases = distinct(filtered.map((x) => x.id))
     const seen = distinct(filtered.flatMap((x) => x.rounds.map((n) => x.run + ':' + x.id + ':' + n))).length
-    body = `<section class="card stack"><div class="between"><h2>${cases.length} 道题 · ${filtered.length} 项问题或观察 · 涉及 ${seen} 次回答</h2>
-   <div class="actions">${select('issueFilter', ['全部', ...cats], filter)}${!prior && cases.length ? btn('按问题补题', 'extendIssues', '', 'primary', 'spark') : ''}</div></div>
-   <p>逐项检查所有回答，同题同检查合并展示。人工标注和环境错误单独归类，保留原分。${prior ? '历史记录包含已修复的问题，点批次名查看当时原话。' : '还可以抽查已通过的题，补充漏判。'}</p>
-   <div class="row">${cats.map((x) => pill(x + ' ' + all.filter((y) => y.category === x).length, 'cold')).join('')}</div></section>
-   ${
-     filtered
-       .map(
-         (
-           x
-         ) => `<section class="card stack"><div class="between"><div class="row">${pill(x.category, 'gold')}<h3>${esc(x.id + ' · ' + x.title)}</h3></div>${link(byId(x.run)?.label, 'report', x.run)}</div>
-   <small>${esc(x.task)}　${esc(x.code)}　涉及第 ${x.rounds.join('、')} 次</small>
-   <div class="prose">${esc(x.reasons.join('\n'))}</div><div class="inset">${esc(x.fix)}</div>
-   <div class="row end">${btn('查看证据', 'issueEvidence', x.run + '|' + x.id + '|' + x.rounds[0], 'small')}${btn('标为错题', 'tagMistake', x.id, 'small')}${btn('按问题补题', 'issueVariant', x.run + '|' + x.id, 'small', 'spark')}${btn('复测', 'tryCase', x.id, 'small', 'play')}</div></section>`
-       )
-       .join('') || '<div class="card empty">这一批未发现问题。可以进入“抽查回答”核对机器判断。</div>'
-   }`
+    body = `<section class="between issueFilter"><h2>${cases.length} 道题 · ${filtered.length} 项问题或观察 · 涉及 ${seen} 次回答</h2>
+   <div class="actions">${select('issueFilter', ['全部', ...cats], filter)}${!prior && cases.length ? btn('按问题补题', 'extendIssues', '', '', 'spark') : ''}</div></section>
+   ${issueBoard(filtered, r)}
+   <div class="row">${cats.map((x) => pill(x + ' ' + all.filter((y) => y.category === x).length, 'cold')).join('')}</div>
+   <small>逐项检查所有回答，同题同检查合并展示。人工标注和环境错误单独归类，保留原分。${prior ? '历史记录包含已修复的问题，点批次名查看当时原话。' : '还可以抽查已通过的题，补充漏判。'}</small>`
   }
   return (
     head(
@@ -817,7 +908,7 @@ function reviewPage() {
       (r.calibration?.queue.length ? btn('人工校准', 'queue') : '') +
         btn('本批报告', 'report', viewId, '', 'report')
     ) +
-    `<div class="stack"><div class="card row">${tabs(reviewTabs, incidentFilter, 'incident')}${runSelect()}</div>${body}</div>`
+    `<div class="stack"><div class="row reviewTabs">${tabs(reviewTabs, incidentFilter, 'incident')}${runSelect()}</div>${body}</div>`
   )
 }
 
@@ -972,7 +1063,8 @@ function keyOptions() {
     const what = lookup ? (main ? '主密钥和独立回查密钥' : '独立回查密钥') : '密钥'
     hint.textContent = '保存连接后，下次打开项目会自动读取' + what + '。测试连接不会保存密钥。'
   } else {
-    hint.textContent = (saved?.remember ? '保存后将从钥匙串移除此连接的密钥。' : '') + '仅本次使用，重启后需重新填写。'
+    hint.textContent =
+      (saved?.remember ? '保存后将从钥匙串移除此连接的密钥。' : '') + '仅本次使用，重启后需重新填写。'
   }
   let target
   try {
@@ -981,7 +1073,10 @@ function keyOptions() {
     // An incomplete address never qualifies for reusing a credential.
   }
   const same =
-    saved?.ready && saved.url === target && saved.auth === value('agentAuth') && saved.type === value('agentType')
+    saved?.ready &&
+    saved.url === target &&
+    saved.auth === value('agentAuth') &&
+    saved.type === value('agentType')
   const sameLookup =
     saved?.ready && saved.lookupAuth === 'bearer' && saved.lookupURL === value('lookupURL').trim()
   const reuse = saved?.remember ? '已存入钥匙串，留空沿用' : '留空沿用本次密钥'
@@ -1090,25 +1185,18 @@ function batches() {
 }
 function logsPage() {
   const list = batches()
-  return (
-    head(
-      '过程日志',
-      '按批次查看已记录的执行。点击单条记录，核对原话、每项检查和模型判词。',
-      btn('运行评测', 'nav', 'play', '', 'play')
-    ) +
-    (list.length
-      ? `<section class="card stack">
-    ${field(
-      '评测批次',
-      select(
+  const start = btn('运行评测', 'nav', 'play', '', 'play')
+  return list.length
+    ? `<section class="logConsole">
+      <div class="between"><div class="row"><h1>过程日志</h1>
+      ${select(
         'logBatch',
         list.map((r) => [r.id, [time(r.created), agentTitle(r.agent), r.label, r.kind].join(' · ')]),
-        logId
-      )
-    )}
+        logId,
+        'batchSelect'
+      )}</div>${start}</div>
     <div id="logBoard">正在读取执行记录…</div></section>`
-      : '<div class="card empty">暂时没有执行记录。</div>')
-  )
+    : head('过程日志', '暂时没有执行记录。', start)
 }
 async function refreshLog() {
   const seq = ++logRequest
@@ -1125,11 +1213,39 @@ async function refreshLog() {
   if (unchanged) return
   const focused = same && document.activeElement === same
   const pos = focused ? [same.selectionStart, same.selectionEnd] : []
-  $('#logBoard').innerHTML = logView(logData, logFilter, logQuery)
+  replaceLog($('#logBoard'), logView(logData, logFilter, logQuery))
   if (focused) {
     $('#logQuery').focus({ preventScroll: true })
     $('#logQuery').setSelectionRange(...pos)
   }
+}
+function markSignal(el) {
+  const board = el.closest('.traces')
+  board.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed', 'false')
+  const previous = board.querySelector('.chosenAxis')
+  if (previous) previous.className = 'axis'
+  el.setAttribute('aria-pressed', 'true')
+  board.querySelectorAll('th')[el.parentElement.cellIndex].className = 'axis chosenAxis ' + el.dataset.state
+  return board.nextElementSibling
+}
+// A completed execution is immutable. Keep its open evidence and scroll position during polling.
+function replaceLog(host, html) {
+  const old = host.querySelector('.traces')
+  const selected = old?.querySelector('.traceCell[aria-pressed=true]')
+  const readout = host.querySelector('.readout')
+  const x = old?.scrollLeft,
+    y = old?.scrollTop
+  host.innerHTML = html
+  const board = host.querySelector('.traces')
+  if (!old || !board) return
+  board.scrollTo(x, y)
+  if (!selected) return
+  const next = Array.from(board.querySelectorAll('.traceCell')).find(
+    (b) => b.dataset.v === selected.dataset.v
+  )
+  if (!next) return
+  if (readout?.querySelector('.probe')) markSignal(next).replaceWith(readout)
+  else next.click()
 }
 async function previewLog(current) {
   const host = $('#logPreview')
@@ -1139,11 +1255,13 @@ async function previewLog(current) {
   if (!host.innerHTML) host.innerHTML = show + '<p>正在等待第一条完整结果…</p>'
   const data = await api('log?id=' + encodeURIComponent(current.id))
   if (db.current?.id !== current.id) return
-  host.innerHTML =
+  replaceLog(
+    host,
     show +
-    (data.rows.length
-      ? logRows({ ...data, rows: data.rows.slice(-3).reverse() }, '全部', '')
-      : '<p>正在等待第一条完整结果…</p>')
+      (data.rows.length
+        ? logRows({ ...data, rows: data.rows.slice(-3).reverse() }, '全部', '')
+        : '<p>正在等待第一条完整结果…</p>')
+  )
 }
 async function syncLogs(current) {
   if (page === 'play' && current?.status === '运行中') return previewLog(current)
@@ -1194,6 +1312,8 @@ async function click(el) {
   const a = el.dataset.do,
     v = el.dataset.v
   switch (a) {
+    case 'adjust':
+      return adjustDial(v)
     case 'policy':
       if (page === 'play') readPlan()
       return dialog('项目上线门禁', gateForm(db.policy), btn('保存门禁', 'savePolicy', '', 'primary'))
@@ -1303,6 +1423,14 @@ async function click(el) {
 
     case 'agentPreset':
       return openAgent({ type: v })
+    case 'inspectAgent': {
+      inspectedAgent = v
+      const bankScroll = $('.bank').scrollTop
+      $('#page').innerHTML = agentList(db, inspectedAgent)
+      $('.bank').scrollTop = bankScroll
+      $('.agentRow[aria-pressed="true"]')?.focus({ preventScroll: true })
+      return
+    }
     case 'agentEdit':
       return openAgent(v ? findAgent(v) : undefined)
     case 'agentProbe': {
@@ -1319,6 +1447,7 @@ async function click(el) {
     }
     case 'agentSave': {
       const data = await api('agentSave', agentPayload())
+      inspectedAgent = data.id
       selectedAgent = data.id
       runOpt = {}
       await refresh()
@@ -1447,6 +1576,30 @@ async function click(el) {
       logFilter = v
       $('#logBoard').innerHTML = logView(logData, logFilter, logQuery)
       return
+    case 'stepSignal': {
+      const cells = Array.from(el.closest('.readout').previousElementSibling.querySelectorAll('.traceCell'))
+      const current = cells.findIndex((cell) => cell.getAttribute('aria-pressed') === 'true')
+      const next = cells[(current + Number(v) + cells.length) % cells.length]
+      next?.scrollIntoView({ block: 'nearest', inline: 'center' })
+      return next?.click()
+    }
+    case 'signal': {
+      const [run, id, n, code] = v.split('|')
+      const readout = markSignal(el)
+      readout.textContent = '正在读取判分依据…'
+      try {
+        const data = await api(
+          'log?id=' + encodeURIComponent(run) + '&case=' + encodeURIComponent(id) + '&n=' + Number(n)
+        )
+        if (el.isConnected && el.getAttribute('aria-pressed') === 'true') {
+          readout.innerHTML = signalDetail(data, id, n, code, el.dataset.state)
+        }
+      } catch (err) {
+        if (el.getAttribute('aria-pressed') === 'true') readout.textContent = err.message
+        throw err
+      }
+      return
+    }
     case 'logEntry': {
       const [run, id, n] = v.split('|')
       const data = await api(
@@ -1497,6 +1650,8 @@ async function click(el) {
         $('.voteSummary').outerHTML = voteSummary(run.agreement)
       return toast(vote === 'clear' ? '已撤销评价' : '已记录评价，原始判分保留')
     }
+    case 'overview':
+      return go('home')
     case 'nav':
       if (v === 'logs') followLog = true
       if (v === 'play' && page === 'home') runOpt = {}
@@ -1512,9 +1667,34 @@ async function click(el) {
       return go('search', v)
     case 'close':
       return modal.close()
+    case 'goToSection':
+      document.getElementById(v)?.scrollIntoView({ block: 'start' })
+      return
+    case 'reportJump':
+      for (const b of $('[data-do=reportJump]')) b.classList.toggle('on', b === el)
+      document.getElementById(v)?.scrollIntoView({ block: 'start' })
+      return
+    case 'plotPoint':
+      $('#page').innerHTML = home(Number(v))
+      $('#overview [aria-pressed="true"]')?.focus({ preventScroll: true })
+      return
     case 'historyTab':
       tab = v
       return go('home', '', true)
+    case 'inspectIssue': {
+      const all = issuesFor(rep, incidentFilter === '历史问题')
+      const x = all.filter((item) => filter === '全部' || item.category === filter)[Number(v)]
+      $('.issueLine[aria-pressed=true]').setAttribute('aria-pressed', 'false')
+      el.setAttribute('aria-pressed', 'true')
+      const inspector = $('#issueInspector')
+      inspector.innerHTML = issuePanel(x, rep)
+      if (x.run !== rep.id) {
+        const info = await api('report?id=' + encodeURIComponent(x.run))
+        if (inspector.isConnected && el.getAttribute('aria-pressed') === 'true')
+          inspector.innerHTML = issuePanel(x, info)
+      }
+      return
+    }
     case 'incident':
       incidentFilter = v
       filter = '全部'
@@ -1631,7 +1811,7 @@ async function click(el) {
       return toast('已关联 ' + ids.length + ' 题，重复题已合并')
     }
     case 'level':
-      level = v
+      level = level === v ? '全部级别' : v
       return go('book', '', true)
     case 'reset':
       level = '全部级别'
@@ -1931,6 +2111,8 @@ async function change(t) {
   }
   if (['source', 'level', 'task', 'status'].includes(id)) {
     level = value('level')
+    for (const button of $('.tierFilters button'))
+      button.setAttribute('aria-pressed', button.dataset.v === level)
     task = value('task')
     group = value('source')
     status = value('status')
@@ -1970,12 +2152,26 @@ document.addEventListener('input', (e) => {
     updateSelection()
   }
   if (e.target.id === 'k' || e.target.id === 'percent') {
+    syncDial(e.target)
     readPlan()
     $('#estimate').innerHTML = estimate()
   }
 })
 document.addEventListener('change', (e) => change(e.target).catch((err) => toast(err.message, true)))
+document.addEventListener('keydown', (e) => {
+  if (e.target.matches('.plotpick') && ['Enter', ' '].includes(e.key)) {
+    e.preventDefault()
+    e.target.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  }
+  const menu = $('#pageMenu')
+  if (menu?.open && e.key === 'Escape') {
+    menu.open = false
+    menu.querySelector('summary').focus()
+  }
+})
 document.addEventListener('click', async (e) => {
+  const menu = $('#pageMenu')
+  if (menu?.open && !e.target.closest('#pageMenu summary')) menu.open = false
   const el = e.target.closest('[data-do]')
   if (!el || el.disabled) return
   el.disabled = true

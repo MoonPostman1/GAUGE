@@ -112,6 +112,8 @@ const server = createServer(async (req, res) => {
         '/assessment.js': ['assessment.js', 'text/javascript'],
         '/widgets.js': ['widgets.js', 'text/javascript'],
         '/panels.js': ['panels.js', 'text/javascript'],
+        '/instruments.js': ['instruments.js', 'text/javascript'],
+        '/console.css': ['console.css', 'text/css'],
         '/app.js': ['app.js', 'text/javascript'],
         '/protocols.mjs': ['protocols.mjs', 'text/javascript'],
         '/features.css': ['features.css', 'text/css'],

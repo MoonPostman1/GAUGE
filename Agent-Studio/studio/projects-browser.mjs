@@ -110,6 +110,7 @@ const click = (a, v) =>
     .first()
     .click()
 const nav = async (pageName) => {
+  await page.click('nav summary')
   await click('nav', pageName)
   await page.waitForSelector('nav .active[data-v=' + pageName + ']')
 }
@@ -363,6 +364,8 @@ try {
   }
   for (const route of ['report', 'log', 'export']) await api(b, route + '?id=' + result.id, undefined, 400)
   await page.goto(base + '/?project=' + a + '#report/' + result.id)
+  await page.waitForSelector('#baseline')
+  await take('report-board')
   await click('evidence', ids[1])
   await page.locator('.gradeItem').nth(2).waitFor()
   assert.match(await page.innerText('dialog'), /实际 0/)
@@ -370,12 +373,48 @@ try {
   await take('evidence')
   await click('close')
   await nav('logs')
-  for (const [filter, count] of [['证据待核', 2], ['业务未过', 3], ['回查异常', 1], ['裁判异常', 0], ['执行异常', 0]]) {
+  for (const [filter, count] of [
+    ['证据待核', 2],
+    ['业务未过', 3],
+    ['回查异常', 1],
+    ['裁判异常', 0],
+    ['执行异常', 0]
+  ]) {
     await click('logFilter', filter)
     assert.equal(await page.locator('.logItem').count(), count)
   }
   await click('logFilter', '全部')
+  assert.equal(await page.locator('.traceCell').count(), 35)
+  assert.equal(await page.locator('.track.pending').count(), 2)
+  assert.equal(await page.locator('.track.fault').count(), 1)
+  await page.locator('.traceCell.fail').first().click()
+  await page.waitForSelector('.readout .reading')
+  assert.match(await page.innerText('.readout'), /实际 0/)
+  await click('stepSignal', '1')
+  await page.waitForSelector('.readout .reading')
+  await page.locator('.track').nth(3).locator('.traceCell.fail').first().click()
+  await page.waitForSelector('.readout .reading')
+  assert.equal(await page.innerText('.reading>div:last-child b'), '2')
   await take('log-board')
+  await nav('home')
+  await page.waitForSelector('.dial')
+  await page.locator('.plotpick').first().click()
+  await take('full-overview')
+  await nav('book')
+  await take('case-board')
+  await nav('search')
+  await page.locator('.issueLine').filter({ hasText: '数量不符' }).first().click()
+  assert.match(await page.innerText('#issueInspector'), /用户原话/)
+  await take('review-board')
+  await page.setViewportSize({ width: 390, height: 810 })
+  for (const name of ['search', 'book', 'home']) {
+    if (name !== 'search') await nav(name)
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      390,
+      name + ' mobile overflow'
+    )
+  }
   const failed = await query(a, { ...plan, mode: 'auto', ids: [ids[4], ids[0]] })
   assert.equal(failed.score.pending, 1)
   assert.equal(failed.score.failed, 0)

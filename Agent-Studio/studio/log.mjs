@@ -94,6 +94,20 @@ export function activity(run, state, status, message = '', hasReport = false) {
         hint: hint.length > 119 ? hint.slice(0, 118) + '…' : hint,
         ok: row.grades.filter((g) => g.pass).length,
         checks: row.grades.length,
+        // Keep full evidence in the per-execution response, out of the polling payload.
+        signals: row.grades.map((g) => ({
+          code: g.code,
+          title: String(g.name || (g.type === 'field' && g.path) || g.label || g.code).slice(0, 64),
+          state:
+            (row.error && !row.partialGrade) || g.fault
+              ? 'fault'
+              : g.pending
+                ? 'pending'
+                : g.pass
+                  ? 'pass'
+                  : 'fail',
+          diagnostic: g.layer === 'diagnostic'
+        })),
         calls: row.turns.flatMap((t) => t.trace?.calls || []).length,
         diagnostics: row.grades.filter((g) => g.layer === 'diagnostic' && !g.pass).length,
         rechecks: row.grades.filter((g) => g.reviews?.length > 1).length,

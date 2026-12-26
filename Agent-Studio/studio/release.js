@@ -14,6 +14,7 @@ import {
   value,
   distinct
 } from './widgets.js'
+import { meter } from './instruments.js'
 import { layerOf } from './criteria.mjs'
 
 export const suiteName = (v) => v.name + ' · v' + v.version
@@ -110,19 +111,25 @@ export function releaseCard(r) {
     .filter((x) => ['wait', 'block'].includes(x.status))
     .sort((a, b) => Number(a.status === 'wait') - Number(b.status === 'wait'))
   const style = status === '拦下' ? 'block' : status === '待复核' ? 'wait' : 'ok'
-  const stat = (title, score, note) =>
-    `<div><small>${title}</small><strong>${score}</strong><small>${note}</small></div>`
-  return `<section class="card stack gateCard ${style}">
-    <div class="between"><div><div class="row"><h2>上线建议</h2>${pill(status, colors[style])}
+  const policy = r.gate.policy
+  const rowLabels = { block: '拦下', wait: '待复核', ok: '符合', skip: '跳过' }
+  const signal = { block: 'fail', wait: 'pending', ok: 'pass' }[style]
+  return `<div class="releaseGrid">
+    <section class="scope scales"><div class="between"><h2>通过率与校准</h2>
+    <div class="row"><small>▼ 项目门槛</small>${c.queue.length ? btn('人工校准 · ' + Object.keys(c.corrections).length + '/' + c.queue.length, 'queue', '', 'small', 'search') : ''}</div></div>
+    ${meter('原始通过率', r.score.rate, '机器判分', rate(r.score) + ' 次', 0)}
+    ${meter('校准后通过率', r.calibrated.rate, '含人工校准', rate(r.calibrated) + ' 次', 1)}
+    ${meter('正式通过率', m.rate, '门禁口径', rate(m) + ' 次', 2, policy?.passRate)}
+    ${meter('随机样本人机一致率', c.rate, '误放 ' + c.falsePass + ' · 误拒 ' + c.falseFail, '已核 ' + c.rated + ' / ' + c.target + ' 项', 3, checks.some((x) => x.name === '人机一致率') ? policy?.agreement : null)}
+    </section>
+    <section class="card gateCard ${style} ${signal}">
+    <div class="between"><h2>上线建议</h2>${link('项目门禁', 'policy', '', 'gear')}</div>
+    <div class="between"><strong class="goStatus">${esc(status)}</strong>
     ${r.suite ? link(suiteName(r.suite), 'viewSuite', r.suite.id, 'layers') : pill('未冻结')}</div>
-    <p>${esc(issues.length ? issues.map((x) => x.name).join('、') + ' 需处理' : '本批满足已配置条件。上线操作由你决定。')}</p></div>
-    <div class="actions">${link('项目门禁', 'policy', '', 'gear')}${c.queue.length ? btn('人工校准 · ' + Object.keys(c.corrections).length + '/' + c.queue.length, 'queue', '', 'small') : ''}</div></div>
-    <div class="gateMetrics">
-      ${stat('原始通过率', pct(r.score.rate), rate(r.score) + ' 次')}
-      ${stat('校准后通过率', pct(r.calibrated.rate), rate(r.calibrated) + ' 次')}
-      ${stat('正式通过率', pct(m.rate), rate(m) + ' 次 · 门禁口径')}
-      ${stat('随机样本人机一致率', pct(c.rate), c.rated + '/' + c.target + ' 项 · 误放 ' + c.falsePass + ' · 误拒 ' + c.falseFail)}
-    </div>
+    <p>${esc(issues.length ? issues.map((x) => x.name).join('、') + ' 需处理' : '本批满足已配置条件。上线操作由你决定。')}</p>
+    <div class="checkIndex">${checks.map((x, i) => `<div class="between" title="${esc(x.detail)}"><span><span class="mono">${String(i + 1).padStart(2, '0')}</span>　${esc(x.name)}</span>${pill(rowLabels[x.status], colors[x.status])}</div>`).join('')}</div>
+    </section></div>
+    <section class="gateNotes stack">
     <details class="gateChecks"><summary>门禁明细 · ${checks.length} 项　${issues.length ? esc(issues[0].detail) : '查看判定依据'}</summary>
       ${checks.map((x) => `<div class="entry">${pill(labels[x.status], colors[x.status])}<b>${esc(x.name)}</b><span>${esc(x.detail)}</span></div>`).join('')}
       <small>门禁基线　${b ? esc(b.label) + ' · ' + time(b.created) + ' · ' + esc(b.id) : '未选取'}　·　单独选择报告参照不会改动门禁。被测端 P95　${m.p95 == null ? '未采集' : m.p95 + ' ms'}　·　Token　${m.tokens ?? '未完整采集'}　·　被测端费用　${m.cost == null ? '未完整采集' : Number(m.cost.toPrecision(8)) + ' ' + esc(m.currency)}</small>
@@ -139,7 +146,7 @@ export function releaseCard(r) {
             .join('')}</details>`
         : ''
     }
-    <small>门禁采用本批锁定的条件和校准结果。下方原始指标、批次对比和问题清单保留机器判分。点赞、点踩和整题抽查均不改分。</small>
+    <small class="basis">门禁采用本批锁定的条件和校准结果。下方原始指标、批次对比和问题清单保留机器判分。点赞、点踩和整题抽查均不改分。</small>
     </section>`
 }
 const actionTitle = (action) => ({ pass: '人工通过', fail: '人工未过', clear: '已撤销' })[action]

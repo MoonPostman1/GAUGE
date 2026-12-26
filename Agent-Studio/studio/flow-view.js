@@ -17,7 +17,7 @@ function route(edge, nodes, focus) {
   const active = from === focus || to === focus
   const ink = active ? '#0a7869' : isReturn ? '#9364a9' : '#869fa9'
   const path = points.map((p) => p.x + ',' + p.y).join(' ')
-  return `<g><polyline points="${path}" fill="none" stroke="${ink}" stroke-width="${active ? 2.4 : 1.6}" stroke-linejoin="round"/>
+  return `<g class="route ${active ? 'activeRoute' : ''}"><polyline points="${path}" fill="none" stroke="${ink}" stroke-width="${active ? 2.4 : 1.6}" stroke-linejoin="round"/>
     <path d="M0 0 L-9 -4.6 L-9 4.6 Z" transform="translate(${z.x} ${z.y}) rotate(${angle})" fill="${ink}"/>
     ${
       box
@@ -43,7 +43,7 @@ function shape(n, focus, gaps) {
             ? '超出题数'
             : '待补题'
   const label = `${tag} · ${n.title} · ${score}`
-  return `<g transform="translate(${n.x} ${n.y})" class="stage ${gaps && covered ? 'mutedStage' : 'node ' + (covered ? 'hit' : 'gapNode')}" opacity="${gaps && covered ? 0.27 : 1}" role="button" tabindex="0" data-do="focusNode" data-v="${n.i}" aria-pressed="${selected}" aria-label="${esc(label)}">
+  return `<g transform="translate(${n.x} ${n.y})" class="stage ${n.needsEvidence ? 'needsEvidence' : ''} ${gaps && covered ? 'mutedStage' : 'node ' + (covered ? 'hit' : 'gapNode')}" opacity="${gaps && covered ? 0.27 : 1}" role="button" tabindex="0" data-do="focusNode" data-v="${n.i}" aria-pressed="${selected}" aria-label="${esc(label)}">
   <title>${esc(label)}</title>
   ${selected ? `<rect x="-4" y="-4" width="${n.width + 8}" height="${n.height + 8}" rx="15" stroke="${ink}" stroke-width="2" fill="none"/>` : ''}
   <rect width="${n.width}" height="${n.height}" rx="11" stroke="${covered && !n.needsEvidence ? '#6cb6a1' : '#dfa253'}" stroke-width="1.4" fill="${covered && !n.needsEvidence ? '#f3fcf8' : '#fff9ef'}" ${covered ? '' : 'stroke-dasharray="5 3"'}/>

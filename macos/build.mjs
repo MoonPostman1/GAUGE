@@ -48,6 +48,8 @@ const runtimeFiles = [
   'agents.mjs',
   'aggregate.mjs',
   'app.js',
+  'instruments.js',
+  'console.css',
   'assessment.js',
   'catalog.mjs',
   'criteria.mjs',
@@ -95,11 +97,6 @@ function sources(icon) {
   for (const filename of runtimeFiles) {
     let body = extract('studio/' + filename)
     if (filename === 'index.html') body = body.replace(/href="data:image\/svg\+xml,[^"]+"/, 'href="' + icon + '"')
-    if (filename === 'projects.js') {
-      body = body.replace(/^export const mark = .*$/m,
-        'export const mark = `<img width="46" height="46" alt="" src="${document.querySelector("link[rel=icon]").href}">`')
-      assert.ok(body.includes('link[rel=icon]'), '请检查项目页图标')
-    }
     writeFileSync(join(app,'studio',filename),body)
   }
   return lock

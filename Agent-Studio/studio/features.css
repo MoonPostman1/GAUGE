@@ -1,30 +1,12 @@
 /* Agent workspace */
-@media (min-width: 801px) {
-  #sidebar {
-    overflow-y: auto;
-  }
-}
-@media (min-width: 801px) and (max-height: 755px) {
-  #sidebar {
-    gap: 9px;
-    padding-top: 14px;
-    padding-bottom: 12px;
-  }
-  nav button {
-    padding-block: 9px;
-  }
-  nav .cap {
-    padding-top: 8px;
-  }
-}
 .connectGuide {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 24px;
-  background: linear-gradient(110deg, #f4fcf8, #fff 75%);
+  background: linear-gradient(110deg, var(--panel), var(--panel) 75%);
 }
 .connectGuide > div + div {
-  border-left: 1px solid #dcebe5;
+  border-left: 1px solid var(--line);
   padding-left: 24px;
 }
 .connectGuide b {
@@ -41,12 +23,12 @@
 #keyOptions {
   padding: 12px 14px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 5px;
   font-size: 13px;
 }
 #keyOptions:has(:checked) {
-  background: #f4faf7;
-  border-color: #b8ded1;
+  background: var(--mint);
+  border-color: #768668;
 }
 #rememberChoice:not([hidden]) + small {
   margin: 4px 0 0 24px;
@@ -67,7 +49,7 @@
 .agentIcon {
   display: grid;
   place-items: center;
-  border-radius: 12px;
+  border-radius: 5px;
   color: var(--green);
   background: var(--mint);
   width: 43px;
@@ -77,16 +59,16 @@
 }
 .agentIcon.dify,
 .agentIcon.workflow {
-  color: #395cba;
-  background: #eaf1ff;
+  color: var(--blue);
+  background: #322d47;
 }
 .agentIcon.http {
-  color: #835326;
-  background: #ffefdb;
+  color: var(--amber);
+  background: #413520;
 }
 .agentIcon.openai {
-  color: #55499b;
-  background: #eeedff;
+  color: var(--blue);
+  background: #322d47;
 }
 #addressPreview,
 #probeResult,
@@ -98,10 +80,10 @@
   max-height: 220px;
   overflow: auto;
   padding: 13px;
-  border: 1px solid #dbe5e4;
-  border-radius: 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
   white-space: pre-wrap;
-  background: white;
+  background: var(--panel);
   line-height: 1.7;
   color: var(--ink);
 }
@@ -129,9 +111,8 @@
   grid-template-columns: minmax(0, 1fr) minmax(246px, 28%);
   border: 1px solid var(--line);
   margin: 15px 0 10px;
-  border-radius: 12px;
+  border-radius: 5px;
   overflow: hidden;
-  --edge: #93b5ac;
 }
 .flowCanvas {
   padding: 24px;
@@ -139,8 +120,8 @@
   max-height: 510px;
   min-height: 256px;
   background:
-    radial-gradient(#d7e4e2 0.9px, transparent 1px) 0 0/16px 16px,
-    #f8fbfa;
+    radial-gradient(var(--edge) 0.9px, transparent 1px) 0 0/16px 16px,
+    var(--well);
 }
 .flowDetail {
   padding: 18px;
@@ -164,8 +145,8 @@
 }
 .flowQuote {
   font-size: 13px;
-  color: #425c61;
-  background: #f4f7f8;
+  color: var(--ink);
+  background: var(--well);
   border-radius: 7px;
   padding: 10px;
   white-space: pre-wrap;
@@ -187,15 +168,15 @@
   flex: 0 0 25%;
   padding: 13px 9px;
   background: var(--deep);
-  color: #fff;
-  border-radius: 10px;
+  color: var(--panel);
+  border-radius: 5px;
   text-align: center;
   font-size: 13px;
   overflow-wrap: anywhere;
 }
 .flowRoot small {
   margin-top: 2px;
-  color: #c0e4d7;
+  color: var(--ink);
 }
 .flowRoot:after,
 .node:before {
@@ -239,13 +220,13 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   white-space: normal;
   text-align: left;
-  color: #244a43;
-  border: 1px solid #a5d6c4;
-  border-radius: 10px;
+  color: var(--ink);
+  border: 1px solid #768668;
+  border-radius: 5px;
   padding: 13px 14px;
   position: relative;
   box-shadow: 0 2px 6px #1b373509;
-  background: white;
+  background: var(--panel);
   overflow-wrap: anywhere;
   font-size: 13px;
 }
@@ -254,27 +235,27 @@
   color: var(--green);
 }
 .node.gapNode {
-  background: #fffaf0;
+  background: #413520;
   border: 1px dashed #d7a35c;
-  color: #77470d;
+  color: var(--amber);
 }
 .node.gapNode small,
 .node.gapNode .nodeMark {
-  color: #985408;
+  color: var(--amber);
 }
 .node small {
   font-size: 12px;
   white-space: nowrap;
 }
 .node:hover {
-  background: #f0f8f6;
+  background: var(--mint);
 }
 .node[aria-pressed='true'] {
   outline: 2px solid var(--green);
   outline-offset: 2px;
 }
 .node.gapNode[aria-pressed='true'] {
-  outline-color: #bc741f;
+  outline-color: var(--amber);
 }
 .sequence {
   gap: 28px;
@@ -296,7 +277,7 @@
 }
 .sequence .node:after {
   content: '↓';
-  color: #62877c;
+  color: var(--muted);
   font-weight: 500;
   position: absolute;
   left: 50%;
@@ -365,7 +346,7 @@
   justify-items: start;
 }
 .logItem:hover {
-  background: #f5fbf9;
+  background: var(--mint);
 }
 .logIndex {
   font:
@@ -376,7 +357,7 @@
 .logTime {
   text-align: right;
   font-size: 13px;
-  color: #526671;
+  color: var(--muted);
 }
 .logCase {
   min-width: 0;
@@ -406,9 +387,9 @@
 }
 .voteSummary,
 .voteBox {
-  background: #f0f7f5;
-  border: 1px solid #d7ebe3;
-  border-radius: 10px;
+  background: var(--mint);
+  border: 1px solid var(--line);
+  border-radius: 5px;
   padding: 14px 16px;
   margin: 16px 0;
   font-size: 13px;
@@ -425,16 +406,16 @@
 }
 .thumbUp {
   background: var(--green);
-  color: white;
+  color: #162010;
   border-color: var(--green);
 }
 .thumbUp:hover {
-  background: var(--deep);
+  background: #d9ff96;
 }
 .thumbDown,
 .thumbDown:hover {
-  background: #ffebe8;
-  color: #a63428;
+  background: #462922;
+  color: var(--bad);
   border-color: #eaa69c;
 }
 .voteBox[aria-busy='true'] {
@@ -571,7 +552,7 @@
 }
 #diagramPercent {
   font-size: 12px;
-  color: #536b77;
+  color: var(--muted);
   min-width: 40px;
   text-align: center;
 }
@@ -607,7 +588,7 @@
 }
 .chartViewport .stage:hover rect,
 .chartViewport .stage:focus rect {
-  stroke: #154c7c;
+  stroke: var(--blue);
   stroke-width: 2.4px;
 }
 .chartViewport .stage:hover {
@@ -618,9 +599,9 @@
 }
 .flowDetail .linkedCase {
   padding: 11px;
-  border-radius: 9px;
-  background: #f9fafb;
-  border: 1px solid #e3e9ec;
+  border-radius: 5px;
+  background: var(--well);
+  border: 1px solid var(--line);
 }
 .flowDetail .linkedCase b {
   display: block;
@@ -631,12 +612,12 @@
   gap: 5px;
 }
 .refRule {
-  border-top: 1px solid #e4ebee;
+  border-top: 1px solid var(--line);
   margin: 9px 0;
   padding-top: 8px;
   line-height: 1.65;
   font-size: 12px;
-  color: #405866;
+  color: var(--muted);
 }
 .adjacent {
   display: grid;
@@ -649,7 +630,7 @@
   position: fixed;
   inset: 0;
   z-index: 10;
-  background: white;
+  background: var(--panel);
   margin: 0;
   padding: 20px 28px;
   overflow: auto;
@@ -690,18 +671,18 @@ body:has(#flowMap.expanded) {
 
 /* Per-criterion controls and verdicts. */
 .ruleGroup {
-  --accent: #196b8b;
-  --surface: #f2f8fc;
+  --accent: var(--green);
+  --surface: #26331d;
   background: var(--surface);
   padding: 15px;
-  border: 1px solid #d8e8f0;
-  border-radius: 12px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
   margin: 16px 0;
 }
 .llmGroup {
-  --accent: #644e99;
-  --surface: #f7f6fe;
-  border-color: #e7e0f6;
+  --accent: var(--blue);
+  --surface: #322d47;
+  border-color: var(--line);
 }
 .ruleGroup > .between > b {
   font-size: 15px;
@@ -722,9 +703,9 @@ body:has(#flowMap.expanded) {
 .gradeItem {
   display: block;
   min-width: 0;
-  background: white;
-  border: 1px solid #e0e6ea;
-  border-radius: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 5px;
   padding: 12px 14px;
   margin: 11px 0 0;
   overflow-wrap: anywhere;
@@ -756,7 +737,7 @@ body:has(#flowMap.expanded) {
   resize: vertical;
 }
 .ruleCard .nativeLabel {
-  color: #253f51;
+  color: var(--ink);
   font-size: 14px;
   margin-top: 10px;
 }
@@ -775,7 +756,7 @@ input.checkEnabled {
   width: 32px;
   height: 18px;
   padding: 0;
-  border-radius: 12px;
+  border-radius: 5px;
   border: none;
   margin: 0;
   cursor: pointer;
@@ -791,14 +772,14 @@ input.checkEnabled:after {
   border-radius: 50%;
   height: 12px;
   width: 12px;
-  background: white;
+  background: var(--panel);
   transition: transform 0.14s;
 }
 input.checkEnabled:checked:after {
   transform: translateX(14px);
 }
 .disabledRule.check {
-  background: #f8fafb;
+  background: var(--well);
   border-style: dashed;
 }
 .disabledRule .ruleSwitch {
@@ -860,7 +841,7 @@ input.checkEnabled:checked:after {
 }
 .offGrade {
   margin-top: 9px;
-  color: #536774;
+  color: var(--muted);
   font-size: 13px;
 }
 .judgmentNote {
@@ -932,7 +913,7 @@ input.checkEnabled:checked:after {
     cursor: pointer;
   }
   .chartOverview svg g:hover rect {
-    stroke: #165947;
+    stroke: var(--green);
     stroke-width: 9;
   }
 }
@@ -957,7 +938,6 @@ input.checkEnabled:checked:after {
   }
 }
 
-.portal #sidebar,
 .portal #bar,
 .portal #live {
   display: none;
@@ -1008,8 +988,8 @@ input.checkEnabled:checked:after {
   overflow-wrap: anywhere;
 }
 .productLink:hover {
-  border-color: #188065;
-  background: #fbfefd;
+  border-color: var(--green);
+  background: var(--panel);
 }
 .productGuide .entry {
   align-items: flex-start;
@@ -1017,29 +997,17 @@ input.checkEnabled:checked:after {
 }
 .productGuide .entry i,
 .productLink i {
-  background: #ddf3eb;
-  color: #086850;
+  background: var(--mint);
+  color: var(--green);
   display: grid;
   place-items: center;
-  border-radius: 12px;
+  border-radius: 5px;
   width: 40px;
   height: 40px;
   flex-shrink: 0;
 }
 .productLink .detail {
   flex: 1;
-}
-.projectTitle,
-.brand b {
-  overflow-wrap: anywhere;
-}
-#bar .projectTitle {
-  max-width: 46vw;
-}
-.stored {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 @media (max-width: 800px) {
   .products {
@@ -1061,36 +1029,8 @@ input.checkEnabled:checked:after {
   .productIntro {
     margin-bottom: 18px;
   }
-  #bar .projectTitle {
-    display: flex;
-  }
 }
 
-.gateCard {
-  border-left: 4px solid var(--green);
-}
-.gateCard.wait {
-  border-left-color: var(--amber);
-}
-.gateCard.block {
-  border-left-color: var(--bad);
-}
-.gateMetrics {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-}
-.gateMetrics > div {
-  border-radius: 12px;
-  background: var(--paper);
-  display: grid;
-  gap: 3px;
-  padding: 12px 16px;
-}
-.gateMetrics strong {
-  font-size: 23px;
-  font-variant-numeric: tabular-nums;
-}
 .gateChecks .entry {
   flex-wrap: wrap;
   justify-content: flex-start;
@@ -1115,7 +1055,7 @@ input.checkEnabled:checked:after {
   padding: 9px 12px;
   margin: 8px 0;
   background: var(--paper);
-  border-radius: 9px;
+  border-radius: 5px;
 }
 .judgment .source {
   border-left: 2px solid var(--blue);
@@ -1129,20 +1069,6 @@ input.checkEnabled:checked:after {
 .ruleCard:has(.checkLayer option[value='red']:checked) {
   border-left: 3px solid var(--bad);
 }
-@media (max-width: 900px) {
-  .gateMetrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 520px) {
-  .gateMetrics > div {
-    padding: 9px;
-  }
-  .gateMetrics strong {
-    font-size: 19px;
-  }
-}
-
 .judgeScope {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
@@ -1174,8 +1100,8 @@ input.checkEnabled:checked:after {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
 }
 .outcomeGrid > * {
-  background: #f5f8fa;
-  border-radius: 10px;
+  background: var(--well);
+  border-radius: 5px;
   padding: 10px 12px;
   font-size: 13px;
   min-width: 0;
@@ -1194,8 +1120,8 @@ input.checkEnabled:checked:after {
   text-align: left;
 }
 .outcomeGrid .goodCount {
-  color: #06725c;
-  background: #edf8f3;
+  color: var(--green);
+  background: var(--mint);
 }
 .logToolbar .tabs,
 .logScore {

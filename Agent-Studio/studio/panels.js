@@ -18,7 +18,9 @@ import {
 } from './widgets.js'
 import { protocols, agentTitle, template, defaultPath } from './protocols.mjs'
 
-const badges = { http: '{ }', openai: 'AI', dify: 'D', workflow: 'W' }
+import { rowVerdict } from './criteria.mjs'
+import { operators } from './evidence.mjs'
+import { wiring, pulse, shapeName } from './instruments.js'
 export function keyStatus(a) {
   if (a.keyProblem === 'locked') return '钥匙串未解锁或未授权'
   if (a.keyProblem === 'unavailable') return '钥匙串不可用'
@@ -27,33 +29,50 @@ export function keyStatus(a) {
   if (a.auth === 'none' && a.lookupAuth !== 'bearer') return '无需鉴权'
   return a.remember ? '已存入钥匙串' : '密钥仅本次有效'
 }
-export function agentList(db) {
-  const count = db.agents.length
+function agentBoard(agents, selected) {
+  const a = agents.find((item) => item.id === selected) || agents[0]
+  if (!a) return '<div class="scope empty">这里还没有连接。选择接入方式，配置第一个 Agent。</div>'
+  const badge = (item) =>
+    pill(
+      keyStatus(item),
+      !item.ready ? 'gold' : item.remember || keyStatus(item) === '无需鉴权' ? 'good' : 'cold'
+    )
+  const slot = (name, value) =>
+    `<div class="between"><span class="dim">${name}</span><b>${esc(value)}</b></div>`
+  const auth = { bearer: 'Bearer Token', apiKey: 'X-API-Key', none: '无需鉴权' }
+  return `<div class="scope switchboard">
+    <div class="bank">${agents
+      .map(
+        (
+          item,
+          i
+        ) => `<button class="agentRow" data-do="inspectAgent" data-v="${esc(item.id)}" aria-pressed="${a.id === item.id}">
+      <span class="mono">${String(i + 1).padStart(2, '0')}</span>
+      <span class="detail"><strong>${esc(item.name)}</strong>　<span class="dim">v${esc(item.revision)}</span>
+      <small>${esc(protocols[item.type])}</small>${badge(item)}</span><i class="jack"></i></button>`
+      )
+      .join('')}</div>
+    <div class="routing"><div class="between"><div><h2>${esc(a.name)} ${pill('v' + a.revision)}</h2><small>${esc(new URL(a.url).host)}</small></div>${badge(a)}</div>
+     ${wiring(a)}
+     <div class="pair ports">${slot('协议', protocols[a.type])}${a.model ? slot('模型', a.model) : slot('回答字段', a.text ? '纯文本' : a.path || defaultPath(a.type))}
+     ${slot('鉴权', auth[a.auth] || '—')}${slot('业务证据', a.lookupURL ? '已配置回查' : '未配置回查')}</div>
+     <div class="between"><button class="link danger" data-do="agentDelete" data-v="${esc(a.id)}">移除</button>
+      <div class="actions">${a.keyProblem === 'locked' ? link('重新读取', 'agentRetry', a.id) : ''}
+      ${btn('编辑与测试', 'agentEdit', a.id, '', 'gear')}${btn('去评测', 'agentRun', a.id, 'primary', 'right')}</div>
+     </div></div></div>`
+}
+export function agentList(db, selected) {
   return (
     head(
-      'Agent 接入',
-      '为每个测试环境单独保存连接。切换 Agent 时可以沿用同一组对话题。',
-      btn('接入 Agent', 'agentEdit', '', 'primary', 'add')
+      '本机连接',
+      db.agents.length + ' 个连接  /  ' + db.project.environment,
+      link('新建项目用例', 'newPortable', '', 'add') + btn('接入 Agent', 'agentEdit', '', 'primary', 'add')
     ) +
-    `<div class="stack">
+    `<div class="stack">${agentBoard(db.agents, selected)}
   <section class="card connectGuide">
     <div><b>01</b><h3>选择接口</h3><p>准备测试地址、模型或 Dify 应用，以及测试专用密钥。</p></div>
     <div><b>02</b><h3>发一条测试消息</h3><p>检查返回的原话和耗时。测试消息单独发送，不计入成绩。</p></div>
     <div><b>03</b><h3>选择用例试跑</h3><p>先用一两题核对结果，再跑同一题集。报告中可手选另一批对照。</p></div>
-  </section>
-  <section class="card stack"><div class="between"><h2>本机连接 · ${count}</h2>${link('新建项目用例', 'newPortable', '', 'add')}</div>
-    ${
-      db.agents
-        .map(
-          (a) => `<div class="agentRow">
-      <span class="agentIcon ${a.type}">${badges[a.type]}</span>
-      <div class="detail"><div class="row"><h3>${esc(a.name)}</h3>${pill(keyStatus(a), !a.ready ? 'gold' : a.remember ? 'good' : 'cold')}</div>
-      <small>${esc(protocols[a.type] + ' · v' + a.revision + ' · ' + (a.model ? a.model + ' · ' : '') + new URL(a.url).host + (a.lookupURL ? ' · 已配置回查' : ''))}</small></div>
-      <div class="actions">${a.keyProblem === 'locked' ? link('重新读取', 'agentRetry', a.id) : ''}${link('编辑与测试', 'agentEdit', a.id) + link('移除', 'agentDelete', a.id)}${btn('去评测', 'agentRun', a.id, 'small', 'right')}</div>
-    </div>`
-        )
-        .join('') || '<p>这里还没有可用的连接。请先接入你的 Agent。</p>'
-    }
   </section>
   <section class="inset"><h3>同事如何使用</h3><p>每人在自己的电脑上配置连接。${db.keychainAvailable ? '保存到本机钥匙串的密钥会在下次打开项目时自动读取。' : '本机钥匙串不可用，密钥只在本次服务运行期间有效。'}请使用隔离的测试环境，外部 Agent 可能调用真实工具。</p>
   <div class="row tight">${['http', 'openai', 'dify', 'workflow'].map((key) => btn('接入 ' + protocols[key], 'agentPreset', key, 'small')).join('')}</div></section></div>`
@@ -185,8 +204,8 @@ export function logView(log, filter, q) {
   return `<div class="logIntro"><div><small>${esc(agentTitle(log.agent))}　/　${esc(log.kind)}　/　${time(log.created)} 北京时间</small>
     <h2>${esc(log.label)}　${tag(log.status)}</h2></div>
     <div class="logScore"><span>已记录 <b>${n} / ${log.total}</b></span><span>通过 <b class="up">${pass}</b></span>
-    <span>业务未过 <b class="warn">${n - pass - errors - pending}</b></span><span>证据待核 <b>${pending}</b></span>
-    ${['裁判异常', '回查异常', '执行异常'].map((k) => `<span>${k} <b>${rows.filter((r) => r.error && (r.errorKind || '执行异常') === k).length}</b></span>`).join('')}</div></div>
+    <span class="danger">业务未过 <b>${n - pass - errors - pending}</b></span><span class="warn">证据待核 <b>${pending}</b></span>
+    ${['裁判异常', '回查异常', '执行异常'].map((k) => `<span class="fault">${k} <b>${rows.filter((r) => r.error && (r.errorKind || '执行异常') === k).length}</b></span>`).join('')}</div></div>
     <progress class="logProgress" max="${log.total}" value="${n}"></progress>
     <div class="between"><small>${esc(log.evalId || '等待 Promptfoo 创建批次')} · ${n < log.total ? '尚有 ' + (log.total - n) + ' 次未取得结果' : '本批已记录全部执行'}</small>
     ${log.hasReport ? link('打开报告', 'report', log.id, 'right') : ''}</div>
@@ -195,7 +214,7 @@ export function logView(log, filter, q) {
     <div class="between logToolbar">${tabs(['全部', '只看问题', '业务未过', '证据待核', '裁判异常', '回查异常', '执行异常', '质量诊断', '模型判分', '点踩'], filter, 'logFilter')}
       ${input('logQuery', q, '搜题号、题目或失败原因', 'search', 'aria-label="搜索执行日志"')}</div>
     <div id="logRows">${logRows(log, filter, q)}</div>
-    <small>按实际执行序号排列。时间为本机数据库记录时间（北京时间）。用时取自 Promptfoo，不推算等待或裁判耗时。点击一条查看证据。</small>`
+    <small>点击题名或结果查看完整证据。列按本题判分编号排列，同一编号在不同题目中可能有不同含义。用时取自 Promptfoo，记录时间为北京时间。</small>`
 }
 export function logRows(log, filter, q) {
   const items = log.rows.filter(
@@ -210,18 +229,88 @@ export function logRows(log, filter, q) {
         (filter === '模型判分' && r.semantic)) &&
       [r.id, r.title, r.hint].join(' ').toLowerCase().includes(q.trim().toLowerCase())
   )
-  return (
-    items
-      .map(
-        (r) => `<button class="logItem" data-do="logEntry" data-v="${esc(log.id + '|' + r.id + '|' + r.n)}">
-    <span class="logIndex">${String(r.index + 1).padStart(2, '0')}</span>
-    ${pill(r.error ? r.errorKind || '执行异常' : r.pending ? '证据待核' : r.pass ? '通过' : '业务未过', r.error || r.pending ? 'gold' : r.pass ? 'good' : 'red')}
-    <span class="logCase"><b title="${esc(r.id)}">${esc(r.title)}</b>
-    <small class="${r.hint ? 'warn' : ''}">第 ${r.n} 次 · ${r.error ? '需复核' : r.ok + '/' + r.checks + ' 项检查通过'}${r.calls ? ' · 工具 ' + r.calls + ' 次' : ''}${r.rechecks ? ' · 复判 ' + r.rechecks + ' 项' : ''}${r.diagnostics ? ' · 诊断提示 ' + r.diagnostics + ' 项' : ''}${r.fields ? ' · 业务核验 ' + r.matched + '/' + r.fields : ''}${r.vote === 'up' ? ' · 已赞同判分' : r.vote === 'down' ? ' · 有判分异议' : r.semantic ? ' · 含模型判分' : ''}${r.hint ? '　' + esc(r.hint) : ''}</small></span>
-    <span class="logTime">${duration(r.ms)}${r.recorded ? '<small>' + new Date(r.recorded).toLocaleTimeString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false }) + '</small>' : ''}</span>${icon('right', 15)}
-  </button>`
-      )
-      .join('') ||
-    `<div class="empty">${log.rows.length ? '没有符合条件的记录' : log.status === '运行中' ? '正在等待第一条完整结果…' : '本批没有已记录的结果'}</div>`
+
+  if (!items.length)
+    return `<div class="empty">${log.rows.length ? '没有符合条件的记录' : log.status === '运行中' ? '正在等待第一条完整结果…' : '本批没有已记录的结果'}</div>`
+  const titles = new Map()
+  for (const r of items) {
+    for (const g of r.signals) {
+      if (!titles.has(g.code)) titles.set(g.code, g.title)
+      else if (titles.get(g.code) !== g.title) titles.set(g.code, '')
+    }
+  }
+  const codes = [...titles.keys()].sort(
+    (a, b) => b[0].localeCompare(a[0]) || a.localeCompare(b, 'en', { numeric: true })
   )
+  return `<div class="scope traces"><table>
+    <thead><tr><th>用例　/　${items.length}</th>${codes
+      .map((code) => {
+        const name = titles.get(code)
+        return `<th class="axis" title="${esc(name)}"><b class="mono">${esc(code)}</b> ${esc(name !== code ? name?.split('.').pop() : '')}</th>`
+      })
+      .join('')}<th>执行结果</th></tr></thead>
+    <tbody>${items.map((r) => track(log.id, r, codes)).join('')}</tbody>
+  </table></div>
+  <div class="readout" aria-live="polite"><div class="between"><small>选择信号查看判分依据</small>
+    <div class="row">${Object.entries(shapeName)
+      .map(([key, n]) => `<span class="traceKey ${key}">${pulse(key)}${n}</span>`)
+      .join('')}</div></div></div>`
+}
+function track(run, r, codes) {
+  const key = esc([run, r.id, r.n].join('|'))
+  const state = r.error ? 'fault' : r.pending ? 'pending' : r.pass ? 'pass' : 'fail'
+  const notes = `第 ${r.n} 次 · ${r.error ? '需复核' : r.ok + '/' + r.checks + ' 项检查通过'}${r.calls ? ' · 工具 ' + r.calls + ' 次' : ''}${r.rechecks ? ' · 复判 ' + r.rechecks + ' 项' : ''}${r.diagnostics ? ' · 诊断提示 ' + r.diagnostics + ' 项' : ''}${r.fields ? ' · 业务核验 ' + r.matched + '/' + r.fields : ''}${r.vote === 'up' ? ' · 已赞同判分' : r.vote === 'down' ? ' · 有判分异议' : r.semantic ? ' · 含模型判分' : ''}${r.hint ? '　' + r.hint : ''}`
+  const clock = r.recorded
+    ? new Date(r.recorded).toLocaleTimeString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })
+    : ''
+  const rules = new Map(r.signals.map((g) => [g.code, g]))
+  return `<tr class="track ${state}">
+ <td><button class="logItem" data-do="logEntry" data-v="${key}" title="${esc(r.title + ' · ' + notes)}">
+ <span class="logIndex mono">${String(r.index + 1).padStart(2, '0')}</span>
+ <span class="logCase"><b title="${esc(notes)}">${esc(r.title)}</b><small>${esc(r.id)} · 第 ${r.n} 次${r.vote === 'down' ? ' · 异议' : r.vote === 'up' ? ' · 赞同' : r.diagnostics ? ' · 诊断' : ''}</small></span>
+ </button></td>
+ ${codes
+   .map((code) => {
+     const g = rules.get(code)
+     if (!g) return '<td class="noSignal" title="没有此项判分记录">—</td>'
+     const label = esc(
+       [r.title, code, g.title, g.diagnostic ? '质量诊断' : '', shapeName[g.state]]
+         .filter(Boolean)
+         .join(' · ')
+     )
+     return `<td><button class="traceCell ${g.state}" aria-pressed="false" aria-label="${label}" title="${label}" data-do="signal" data-state="${g.state}" data-v="${key}|${esc(code)}">${pulse(g.state)}</button></td>`
+   })
+   .join('')}
+ <td><button class="trackResult" data-do="logEntry" data-v="${key}" title="${esc(notes)}">
+ <span>${esc(rowVerdict(r))}<small>${duration(r.ms)}</small></span>
+ <span class="mono">${r.error ? '—' : r.ok + '/' + r.checks}<small>${clock}</small></span></button></td>
+ </tr>`
+}
+
+export function probeValues(g, wave = '') {
+  if (!g) return ''
+  const field = g.type === 'field'
+  const rule = field
+    ? [operators[g.op], g.value].filter((v) => v != null && v !== '').join(' ')
+    : g.value || g.label
+  // Use the short reading only for explicit field evidence. Keep the full proof below.
+  const measured = field && g.proof?.match(/ · 实际 (.*)$/)
+  const actual =
+    measured?.[1]?.replace(/ · 回查 [\d.]+ ms$/, '') ||
+    (field && g.pending && g.proof?.includes('，未取得该字段') ? '未取得该字段' : g.proof || g.reason)
+  return `<div class="reading"><div><small>预期</small><b class="${String(rule || '').length > 20 ? 'longReading' : ''}">${esc(rule || '—')}</b></div>
+ ${wave}<div><small>${field ? '实测' : '判分依据'}</small><b class="${String(actual || '').length > 20 ? 'longReading' : ''}">${esc(actual || '未记录')}</b></div></div>`
+}
+
+export function signalDetail(run, id, n, code, state) {
+  const r = run.rows.find((x) => x.id === id && x.n === Number(n))
+  const g = r?.grades.find((x) => x.code === code)
+  if (!g) return '<p>没有这项判分的证据，请查看完整记录。</p>'
+  const title = run.cases.find((x) => x.id === id)?.title || id
+  return `<div class="probe ${state}">
+ <div><small class="mono">#${r.index + 1} / ${esc(code)} · ${g.layer === 'diagnostic' ? '质量诊断 · ' : ''}${shapeName[state]}</small>
+ <h3>${esc(title)} · ${esc(g.name || g.label || g.code)}</h3></div>
+ ${probeValues(g)}
+ <div class="actions">${btn('上一个信号', 'stepSignal', '-1', 'icon stepKey', 'back')}${btn('下一个信号', 'stepSignal', '1', 'icon stepKey', 'right')}</div>
+ </div><div class="between"><small>${esc(g.path ? (g.origin === 'lookup' ? '只读回查 · ' : '接口响应 · ') + g.path : g.type === 'semantic' ? '模型判分' : '规则判分')}${g.proof ? '　' + esc(g.proof) : ''}</small>${link('完整证据', 'logEntry', [run.id, id, n].join('|'), 'right')}</div>`
 }

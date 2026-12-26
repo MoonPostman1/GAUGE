@@ -4,7 +4,8 @@ export const urlFor = (path) =>
   '/api/' +
   path +
   (path === 'projects' ? '' : (path.includes('?') ? '&' : '?') + 'project=' + encodeURIComponent(projectId))
-export const mark = `<svg width="39" height="39" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#096b56"/><path d="M11 11h18M11 11v18h9l9-18" stroke="#85dfbb" stroke-width="2" fill="none"/><circle cx="11" cy="11" r="4" fill="white"/><circle cx="29" cy="11" r="4" fill="white"/><path d="m17 28 4 4 10-12" stroke="white" stroke-width="3" fill="none"/></svg>`
+import { logoField } from './instruments.js'
+export const mark = `<svg aria-hidden="true" viewBox="0 0 42 36" fill="currentColor"><path d="M1 18A17 17 0 0 1 18 1v7A10 10 0 1 0 28 20h-8v-6h16v4a17.5 17.5 0 0 1-35 0"/><path d="M21 1h20l-6 7H21z"/></svg>`
 export const profileFields = (
   p = {}
 ) => `<div class="pair">${field('项目名称', input('productName', p.name, '如 蓝鲸点餐', 'text', 'maxlength="48"'))}${field('测试环境', input('environment', p.environment, '测试环境', 'text', 'maxlength="60"'))}</div>
@@ -24,14 +25,15 @@ export const profileData = () => ({
 })
 export function chooser(list) {
   document.body.classList.add('portal')
-  return `<div class="productTop"><div class="row">${mark}<b>GAUGE</b></div><small><i class="dot"></i> 本机工作区</small></div>
- <div class="productIntro"><h1>产品项目</h1><p>每个项目单独管理 Agent、业务流程、用例与报告。同一产品的多个 Agent 可以共用一套用例。</p></div>
- <div class="products"><section class="stack"><h2>我的项目 · ${list.length}</h2>${
+  return `<div class="productTop"><div class="brand">${mark}<b>GAUGE</b><span>产品项目</span></div><small><i class="dot"></i> 本机工作区</small></div>
+ <div class="products"><section class="stack">
+ <div class="scope ribbon">${logoField()}</div>
+ <div class="productIntro"><div class="between"><h1>产品项目</h1><small>我的项目 · ${list.length}</small></div><p>每个项目独立管理连接、流程、用例与报告。同一项目的多个 Agent 可以共用一套用例。</p></div>${
    list.length
      ? list
          .map(
-           (p) =>
-             `<a class="card productLink" href="/?project=${encodeURIComponent(p.id)}"><i>${icon('layers', 21)}</i><div class="detail"><h3>${esc(p.name)}</h3><small>${esc(p.environment)}</small></div>${icon('right', 17)}</a>`
+           (p, i) =>
+             `<a class="card productLink" href="/?project=${encodeURIComponent(p.id)}"><span class="mono">${String(i + 1).padStart(2, '0')}</span><i>${icon('layers', 21)}</i><div class="detail"><h3>${esc(p.name)}</h3><small>${esc(p.environment)}</small></div>${icon('right', 17)}</a>`
          )
          .join('')
      : `<div class="productGuide">${[

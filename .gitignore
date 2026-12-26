@@ -37,8 +37,15 @@
 /docs/*
 !/docs/assets/
 /docs/assets/*
+!/docs/assets/gauge-projects.png
+!/docs/assets/gauge-overview.png
+!/docs/assets/gauge-connections.png
 !/docs/assets/gauge-workspace.png
+!/docs/assets/gauge-cases.png
+!/docs/assets/gauge-plan.png
 !/docs/assets/gauge-run.png
+!/docs/assets/gauge-report.png
+!/docs/assets/gauge-review.png
 !/docs/examples/
 /docs/examples/*
 !/docs/examples/order.md

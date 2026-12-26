@@ -107,6 +107,8 @@ static void notice(NSString *title, NSString *detail) {
         backing:NSBackingStoreBuffered defer:NO];
     _window.releasedWhenClosed = NO;
     _window.title = @"GAUGE";
+    _window.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+    _window.backgroundColor = [NSColor colorWithSRGBRed:0.102 green:0.110 blue:0.102 alpha:1];
     _window.delegate = self;
     _window.contentMinSize = NSMakeSize(800,540);
     [_window center];
@@ -114,6 +116,7 @@ static void notice(NSString *title, NSString *detail) {
     WKWebViewConfiguration *config = [WKWebViewConfiguration new];
     config.websiteDataStore = WKWebsiteDataStore.nonPersistentDataStore;
     _web = [[WKWebView alloc] initWithFrame:size configuration:config];
+    _web.underPageBackgroundColor = _window.backgroundColor;
     _web.navigationDelegate = self;
     _web.UIDelegate = self;
     _web.allowsBackForwardNavigationGestures = YES;
